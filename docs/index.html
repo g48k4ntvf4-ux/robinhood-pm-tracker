@@ -346,6 +346,36 @@
     <section class="card mb-20">
       <div class="section-head">
         <div>
+          <h2>Exchange Volume Share Over Time (%)</h2>
+          <div class="desc">Where open volume comes from at each snapshot (100% stacked). Hover to inspect exact % share and shift vs baseline.</div>
+        </div>
+      </div>
+      <div class="chart-box" id="chart-exchange-share"></div>
+      <div class="legend" id="exchange-share-legend"></div>
+      <div class="table-wrap" style="margin-top: 16px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Exchange</th>
+              <th class="num">Current Share</th>
+              <th class="num">Share Δ Prev</th>
+              <th class="num">Share Δ 1D</th>
+              <th class="num">Share Δ 1W</th>
+              <th class="num">Share Δ All</th>
+              <th class="num">Vol % Δ (All)</th>
+            </tr>
+          </thead>
+          <tbody id="exchange-shift-tbody"></tbody>
+        </table>
+      </div>
+      <div class="desc" style="margin-top: 8px;">
+        <code>pp</code> = percentage-point shift in share of total open volume (e.g. moving from 18.8% to 19.1% is <strong>+0.30 pp</strong>). Negative values mean that exchange lost share; positive means it gained share.
+      </div>
+    </section>
+
+    <section class="card mb-20">
+      <div class="section-head">
+        <div>
           <h2>Exchange Volume &amp; Movement</h2>
           <div class="desc">Cumulative high-water mark plus latest run changes for each venue.</div>
         </div>
@@ -884,11 +914,161 @@
       });
     }
 
+    function renderStackedPercentChart(containerId, labels, series) {
+      const el = document.getElementById(containerId);
+      if (!labels.length || !series.length) {
+        el.innerHTML = `<div class="empty-msg">No exchange share data yet.</div>`;
+        return;
+      }
+      const W = 1080, H = 250;
+      const padL = 56, padR = 18, padT = 16, padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const n = labels.length;
+      const totals = labels.map((_, i) => series.reduce((acc, s) => acc + Math.max(0, s.values[i] || 0), 0) || 1);
+      const pctSeries = series.map((s) => ({
+        ...s,
+        pcts: s.values.map((v, i) => (100 * Math.max(0, v || 0)) / totals[i])
+      }));
+
+      const xOf = (i) => padL + (n > 1 ? (plotW * i / (n - 1)) : plotW / 2);
+      const yOf = (p) => padT + plotH * (1 - p / 100);
+
+      const gridLines = [];
+      for (let i = 0; i <= 4; i++) {
+        const p = i * 25;
+        const y = yOf(p);
+        gridLines.push(
+          `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="1" />` +
+          `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--muted)">${p}%</text>`
+        );
+      }
+
+      const cum = new Array(n).fill(0);
+      const areas = pctSeries.map((s) => {
+        const lower = cum.slice();
+        const upper = cum.map((c, i) => c + s.pcts[i]);
+        for (let i = 0; i < n; i++) cum[i] = upper[i];
+        if (n === 1) {
+          const yTop = yOf(upper[0]);
+          const yBot = yOf(lower[0]);
+          return `<rect x="${padL}" y="${yTop.toFixed(1)}" width="${plotW}" height="${Math.max(0, yBot - yTop).toFixed(1)}" fill="${s.color}" fill-opacity="0.82" />`;
+        }
+        const topPts = upper.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p).toFixed(1)}`);
+        const botPts = lower.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p).toFixed(1)}`).reverse();
+        const d = `M${topPts.join(" L")} L${botPts.join(" L")} Z`;
+        return `<path d="${d}" fill="${s.color}" fill-opacity="0.82" stroke="var(--surface)" stroke-width="0.6" />`;
+      }).join("");
+
+      const xLabels = n === 1
+        ? `<text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--muted)">${escapeHtml(fmtLocal(labels[0], false))}</text>`
+        : `<text x="${padL}" y="${H - 8}" font-size="11" fill="var(--muted)">${escapeHtml(fmtLocal(labels[0], false))}</text>` +
+          `<text x="${W - padR}" y="${H - 8}" text-anchor="end" font-size="11" fill="var(--muted)">${escapeHtml(fmtLocal(labels[n - 1], false))}</text>`;
+
+      const bandW = n > 1 ? plotW / (n - 1) : plotW;
+      const hoverRects = labels.map((_, i) => {
+        const rx = Math.max(padL, xOf(i) - bandW / 2);
+        const rw = Math.min(W - padR - rx, bandW);
+        return `<rect data-idx="${i}" x="${rx.toFixed(1)}" y="${padT}" width="${Math.max(4, rw).toFixed(1)}" height="${plotH}" fill="transparent" style="cursor:crosshair" />`;
+      }).join("");
+
+      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="chart">${areas}${gridLines.join("")}${xLabels}<line class="crosshair" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="3,3" visibility="hidden" />${hoverRects}</svg>`;
+
+      const svg = el.querySelector("svg");
+      const cross = svg.querySelector(".crosshair");
+      svg.querySelectorAll("rect[data-idx]").forEach((r) => {
+        r.addEventListener("mousemove", (evt) => {
+          const i = Number(r.getAttribute("data-idx"));
+          const cx = xOf(i);
+          cross.setAttribute("x1", cx);
+          cross.setAttribute("x2", cx);
+          cross.setAttribute("visibility", "visible");
+          const rows = pctSeries.map((s) => {
+            const diffPp = s.pcts[i] - s.pcts[0];
+            const ppTxt = i > 0 ? ` (${diffPp >= 0 ? "+" : ""}${diffPp.toFixed(2)} pp)` : "";
+            return `<div class="tt-row"><span><span class="tt-dot" style="background:${s.color}"></span>${escapeHtml(s.name)}</span><strong>${s.pcts[i].toFixed(2)}%${ppTxt}</strong></div>`;
+          }).join("");
+          showTip(evt, `<strong>${escapeHtml(fmtLocal(labels[i], true))}</strong>${rows}`);
+        });
+        r.addEventListener("mouseleave", () => {
+          cross.setAttribute("visibility", "hidden");
+          hideTip();
+        });
+      });
+    }
+
     function filterByRange(snaps, hours) {
       if (!hours || !snaps.length) return snaps;
       const cutoff = Date.parse(snaps[snaps.length - 1].taken_at_utc) - hours * 3600 * 1000;
       const out = snaps.filter((s) => Date.parse(s.taken_at_utc) >= cutoff);
       return out.length ? out : snaps;
+    }
+
+    function fmtPp(v) {
+      if (v === null || v === undefined || isNaN(v)) return "—";
+      const s = v > 0 ? "+" : "";
+      return `${s}${v.toFixed(2)} pp`;
+    }
+
+    function ppCls(v) {
+      if (v === null || v === undefined || isNaN(v)) return "flat";
+      if (Math.abs(v) < 0.005) return "flat";
+      return v > 0 ? "pos" : "neg";
+    }
+
+    function renderExchangeShiftTable() {
+      const tb = document.getElementById("exchange-shift-tbody");
+      if (!SNAPSHOTS.length) {
+        tb.innerHTML = `<tr><td colspan="7" class="empty-msg">No snapshots yet.</td></tr>`;
+        return;
+      }
+      const exNames = ["KalshiEX", "Rothera", "CDNA", "ForecastEx"];
+      const bySnap = {};
+      EX_SERIES.forEach((r) => {
+        bySnap[r.snapshot_id] = bySnap[r.snapshot_id] || {};
+        bySnap[r.snapshot_id][r.exchange_name] = Number(r.volume || 0);
+      });
+      const snapTotal = (id) => Object.values(bySnap[id] || {}).reduce((a, b) => a + b, 0) || 1;
+      const shareOf = (id, nm) => (100 * ((bySnap[id] && bySnap[id][nm]) || 0)) / snapTotal(id);
+      const volOf = (id, nm) => (bySnap[id] && bySnap[id][nm]) || 0;
+
+      const curSnap = SNAPSHOTS[SNAPSHOTS.length - 1];
+      const curMs = Date.parse(curSnap.taken_at_utc);
+      const prevSnap = SNAPSHOTS.length >= 2 ? SNAPSHOTS[SNAPSHOTS.length - 2] : null;
+      const firstSnap = SNAPSHOTS[0];
+
+      function refForHours(hours) {
+        const targetMs = curMs - hours * 3600 * 1000;
+        const before = SNAPSHOTS.filter((s) => Date.parse(s.taken_at_utc) <= targetMs);
+        return before.length ? before[before.length - 1] : firstSnap;
+      }
+      const snap1d = refForHours(24);
+      const snap1w = refForHours(168);
+
+      tb.innerHTML = exNames
+        .filter((nm) => (bySnap[curSnap.id] && bySnap[curSnap.id][nm] !== undefined) || (bySnap[firstSnap.id] && bySnap[firstSnap.id][nm] !== undefined))
+        .map((nm) => {
+          const color = EX_COLORS[nm] || "#64748b";
+          const curPct = shareOf(curSnap.id, nm);
+          const dPrev = prevSnap ? curPct - shareOf(prevSnap.id, nm) : null;
+          const d1d = prevSnap ? curPct - shareOf(snap1d.id, nm) : null;
+          const d1w = prevSnap ? curPct - shareOf(snap1w.id, nm) : null;
+          const dAll = prevSnap ? curPct - shareOf(firstSnap.id, nm) : null;
+          const v0 = volOf(firstSnap.id, nm);
+          const v1 = volOf(curSnap.id, nm);
+          const rawPct = v0 > 0 ? (100 * (v1 - v0) / v0) : null;
+          const rawTxt = rawPct === null ? "—" : `${rawPct > 0 ? "+" : ""}${rawPct.toFixed(2)}%`;
+          const star = nm === "ForecastEx" && v1 === 0 ? " *" : "";
+          return `<tr>
+            <td><span class="swatch" style="background:${color};border-radius:50%;margin-right:8px"></span><strong>${escapeHtml(nm)}${star}</strong></td>
+            <td class="num"><strong>${curPct.toFixed(2)}%</strong></td>
+            <td class="num ${ppCls(dPrev)}">${fmtPp(dPrev)}</td>
+            <td class="num ${ppCls(d1d)}">${fmtPp(d1d)}</td>
+            <td class="num ${ppCls(d1w)}">${fmtPp(d1w)}</td>
+            <td class="num ${ppCls(dAll)}">${fmtPp(dAll)}</td>
+            <td class="num ${rawPct === null ? "flat" : (rawPct > 0 ? "pos" : rawPct < 0 ? "neg" : "flat")}">${rawTxt}</td>
+          </tr>`;
+        }).join("");
     }
 
     function renderAllCharts(hours) {
@@ -917,9 +1097,13 @@
           values: s.map((x) => (bySnapEx[nm][x.id] !== undefined ? bySnapEx[nm][x.id] : 0))
         }));
       renderLineChart("chart-exchanges", labels, exSeriesObjs, { zeroBase: true });
-      document.getElementById("exchange-legend").innerHTML = exSeriesObjs.map((es) =>
+      const legendHtml = exSeriesObjs.map((es) =>
         `<span class="legend-item"><span class="swatch" style="background:${es.color}"></span>${es.name}</span>`
       ).join("");
+      document.getElementById("exchange-legend").innerHTML = legendHtml;
+
+      renderStackedPercentChart("chart-exchange-share", labels, exSeriesObjs);
+      document.getElementById("exchange-share-legend").innerHTML = legendHtml;
 
       renderLineChart("chart-open-oi", labels, [
         { name: "Open Volume", color: "#0f766e", values: s.map((x) => x.total_volume) },
@@ -939,6 +1123,7 @@
       });
     });
     renderAllCharts(0);
+    renderExchangeShiftTable();
 
     // Exchange movement table
     const totalCumEx = Math.max(1, EX_CHANGES.reduce((acc, r) => acc + (r.cumulative_volume || 0), 0));
