@@ -2,8 +2,8 @@ name: Snapshot Robinhood Prediction Markets
 
 on:
   schedule:
-    # Runs at the top of every hour (UTC). GitHub Actions may delay by a few minutes.
-    - cron: "0 * * * *"
+    # Runs every hour at :17 UTC (off-peak minute so GitHub Actions fires reliably).
+    - cron: "17 * * * *"
   workflow_dispatch: # Allows you to click "Run workflow" manually in the Actions tab
 
 permissions:

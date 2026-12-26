@@ -1,5 +1,7 @@
 # Robinhood Prediction Markets Contract Tracker
 
+**Live Dashboard:** [https://g48k4ntvf4-ux.github.io/robinhood-pm-tracker/](https://g48k4ntvf4-ux.github.io/robinhood-pm-tracker/) *(auto-updated hourly via GitHub Actions)*
+
 A zero-dependency (Python stdlib) tracker that counts every contract currently listed and tradable on **Robinhood Prediction Markets** and stores historical snapshots in SQLite so you can measure growth over time.
 
 ## How it works
