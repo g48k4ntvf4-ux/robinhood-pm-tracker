@@ -1,2 +1,3 @@
 id,taken_at_utc,total_events,active_events,total_contracts,tradable_contracts,non_tradable_contracts,combo_contracts,total_volume,volume_delta,cumulative_volume,total_open_interest,new_contracts_seen,categories_ok,categories_total,missing_layout_events_total,build_id,notes
 1,2026-12-26T00:38:21+00:00,2895,2883,38267,35455,2812,0,1224445912.58,0.0,1224445912.58,398528132.0,38267,29,29,0,M-h8sWfRQX-XWVnD5FHFK,
+2,2026-12-26T00:56:19+00:00,2873,2873,38095,35273,2822,0,1224504834.96,8094831.939999995,1232540744.52,396537075.0,12,29,29,0,M-h8sWfRQX-XWVnD5FHFK,
