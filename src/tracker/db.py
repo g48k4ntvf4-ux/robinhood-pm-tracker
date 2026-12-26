@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS contracts_seen (
     last_tradability TEXT NOT NULL,
     open_date TEXT,
     expiration_date TEXT,
+    prev_volume REAL NOT NULL DEFAULT 0,
     last_volume REAL NOT NULL DEFAULT 0,
     max_volume REAL NOT NULL DEFAULT 0,
     last_open_interest REAL NOT NULL DEFAULT 0,
@@ -112,7 +113,7 @@ def _ensure_migrations(conn: sqlite3.Connection) -> None:
     cs_cols = {
         row[1] for row in conn.execute("PRAGMA table_info(contracts_seen)").fetchall()
     }
-    for col in ("last_volume", "max_volume", "last_open_interest", "max_open_interest"):
+    for col in ("prev_volume", "last_volume", "max_volume", "last_open_interest", "max_open_interest"):
         if col not in cs_cols:
             conn.execute(
                 f"ALTER TABLE contracts_seen ADD COLUMN {col} REAL NOT NULL DEFAULT 0"
@@ -177,6 +178,7 @@ def save_snapshot(
                         c.tradability,
                         c.open_date,
                         c.expiration_date,
+                        0.0,
                         c.volume,
                         new_max_vol,
                         c.open_interest,
@@ -192,14 +194,15 @@ def save_snapshot(
                     first_seen_at, last_seen_at,
                     first_tradability, last_tradability,
                     open_date, expiration_date,
-                    last_volume, max_volume, last_open_interest, max_open_interest
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    prev_volume, last_volume, max_volume, last_open_interest, max_open_interest
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(contract_id) DO UPDATE SET
                     last_seen_at = excluded.last_seen_at,
                     last_tradability = excluded.last_tradability,
                     category = excluded.category,
                     exchange_name = excluded.exchange_name,
                     exchange_source_id = excluded.exchange_source_id,
+                    prev_volume = contracts_seen.last_volume,
                     last_volume = excluded.last_volume,
                     max_volume = MAX(contracts_seen.max_volume, excluded.max_volume),
                     last_open_interest = excluded.last_open_interest,
@@ -390,6 +393,121 @@ def get_cumulative_volume_by_exchange(conn: sqlite3.Connection) -> list[dict[str
         """
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+def get_top_volume_movers(
+    conn: sqlite3.Connection, latest_taken_at: str | None = None, limit: int = 20
+) -> list[dict[str, Any]]:
+    """Return contracts with the largest volume increase in the latest snapshot."""
+    params: list[Any] = []
+    where = "WHERE (last_volume - prev_volume) > 0"
+    if latest_taken_at:
+        where += " AND last_seen_at = ?"
+        params.append(latest_taken_at)
+    params.append(limit)
+    rows = conn.execute(
+        f"""
+        SELECT contract_id, symbol, name, category, exchange_name,
+               prev_volume, last_volume, (last_volume - prev_volume) AS volume_delta,
+               max_volume, last_open_interest, last_tradability, expiration_date
+        FROM contracts_seen
+        {where}
+        ORDER BY volume_delta DESC
+        LIMIT ?
+        """,
+        tuple(params),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_top_contracts_all_time(
+    conn: sqlite3.Connection, latest_taken_at: str | None = None, limit: int = 20
+) -> list[dict[str, Any]]:
+    """Return highest cumulative volume contracts ever seen."""
+    rows = conn.execute(
+        """
+        SELECT contract_id, symbol, name, category, exchange_name,
+               max_volume, last_volume, max_open_interest,
+               last_seen_at, last_tradability, expiration_date
+        FROM contracts_seen
+        ORDER BY max_volume DESC
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+    result = []
+    for r in rows:
+        d = dict(r)
+        d["is_active"] = bool(latest_taken_at and d.get("last_seen_at") == latest_taken_at)
+        result.append(d)
+    return result
+
+
+def get_category_changes(
+    conn: sqlite3.Connection, latest_id: int, prev_id: int | None
+) -> list[dict[str, Any]]:
+    """Return latest category breakdown enriched with deltas vs previous snapshot."""
+    latest_cats, _ = get_latest_breakdowns(conn, latest_id)
+    prev_map: dict[str, dict[str, Any]] = {}
+    if prev_id is not None:
+        prev_cats, _ = get_latest_breakdowns(conn, prev_id)
+        prev_map = {r["category"]: r for r in prev_cats}
+
+    enriched = []
+    for c in latest_cats:
+        p = prev_map.get(c["category"])
+        enriched.append(
+            {
+                **c,
+                "volume_delta": c["volume"] - p["volume"] if p else 0.0,
+                "oi_delta": c["open_interest"] - p["open_interest"] if p else 0.0,
+                "tradable_delta": c["tradable_contracts"] - p["tradable_contracts"] if p else 0,
+                "events_delta": c["events_count"] - p["events_count"] if p else 0,
+            }
+        )
+    return enriched
+
+
+def get_exchange_changes(
+    conn: sqlite3.Connection, latest_id: int, prev_id: int | None
+) -> list[dict[str, Any]]:
+    """Return cumulative + latest exchange metrics with deltas vs previous snapshot."""
+    cum_rows = {r["exchange_name"]: r for r in get_cumulative_volume_by_exchange(conn)}
+    _, latest_ex = get_latest_breakdowns(conn, latest_id)
+    latest_map = {r["exchange_name"]: r for r in latest_ex}
+    prev_map: dict[str, dict[str, Any]] = {}
+    if prev_id is not None:
+        _, prev_ex = get_latest_breakdowns(conn, prev_id)
+        prev_map = {r["exchange_name"]: r for r in prev_ex}
+
+    all_names = sorted(
+        set(cum_rows) | set(latest_map),
+        key=lambda n: cum_rows.get(n, {}).get("cumulative_volume", 0.0),
+        reverse=True,
+    )
+    out = []
+    for name in all_names:
+        c = cum_rows.get(name, {})
+        cur = latest_map.get(name, {})
+        p = prev_map.get(name)
+        cur_vol = float(cur.get("volume", 0.0))
+        cur_oi = float(cur.get("open_interest", 0.0))
+        cur_trad = int(cur.get("tradable_contracts", 0))
+        out.append(
+            {
+                "exchange_name": name,
+                "unique_contracts": int(c.get("unique_contracts", 0)),
+                "cumulative_volume": float(c.get("cumulative_volume", 0.0)),
+                "max_open_interest_sum": float(c.get("max_open_interest_sum", 0.0)),
+                "open_volume": cur_vol,
+                "open_interest": cur_oi,
+                "tradable_contracts": cur_trad,
+                "open_volume_delta": cur_vol - float(p["volume"]) if p else 0.0,
+                "oi_delta": cur_oi - float(p["open_interest"]) if p else 0.0,
+                "tradable_delta": cur_trad - int(p["tradable_contracts"]) if p else 0,
+            }
+        )
+    return out
 
 
 def export_snapshots(

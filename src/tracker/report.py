@@ -7,12 +7,14 @@ import sqlite3
 from pathlib import Path
 
 from .db import (
+    get_category_changes,
     get_cumulative_unique_contracts,
     get_cumulative_volume,
-    get_cumulative_volume_by_exchange,
+    get_exchange_changes,
     get_exchange_series,
     get_history,
-    get_latest_breakdowns,
+    get_top_contracts_all_time,
+    get_top_volume_movers,
 )
 
 
@@ -22,20 +24,28 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
     snapshots = get_history(conn, limit=2000)
     cumulative_unique = get_cumulative_unique_contracts(conn)
     cumulative_vol = get_cumulative_volume(conn)
-    cum_ex = get_cumulative_volume_by_exchange(conn)
     latest = snapshots[-1] if snapshots else None
-    cats, _exs = get_latest_breakdowns(conn, latest["id"]) if latest else ([], [])
-    ex_series = get_exchange_series(conn)
+    prev = snapshots[-2] if len(snapshots) >= 2 else None
+    latest_id = latest["id"] if latest else None
+    prev_id = prev["id"] if prev else None
+    latest_ts = latest["taken_at_utc"] if latest else None
 
-    cats_by_vol = sorted(cats, key=lambda c: c["volume"], reverse=True)
+    ex_changes = get_exchange_changes(conn, latest_id, prev_id) if latest_id is not None else []
+    cat_changes = get_category_changes(conn, latest_id, prev_id) if latest_id is not None else []
+    cats_by_vol = sorted(cat_changes, key=lambda c: c["volume"], reverse=True)
+    ex_series = get_exchange_series(conn)
+    top_movers = get_top_volume_movers(conn, latest_ts, limit=20) if latest_ts else []
+    top_all_time = get_top_contracts_all_time(conn, latest_ts, limit=20)
 
     payload = {
         "snapshots": snapshots,
         "cumulative_unique_contracts": cumulative_unique,
         "cumulative_volume": cumulative_vol,
-        "cumulative_by_exchange": cum_ex,
+        "exchange_changes": ex_changes,
         "exchange_series": ex_series,
         "latest_by_category": cats_by_vol,
+        "top_movers": top_movers,
+        "top_all_time": top_all_time,
     }
     embedded_json = json.dumps(payload).replace("</", "<\\/")
 
@@ -65,6 +75,7 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       --purple: #7c3aed;
       --amber: #d97706;
       --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.10);
       --shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
       --radius: 14px;
     }}
@@ -80,6 +91,8 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
         --border-strong: #334155;
         --accent: #22c55e;
         --accent-soft: rgba(34, 197, 94, 0.14);
+        --red: #f87171;
+        --red-soft: rgba(248, 113, 113, 0.14);
         --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
       }}
     }}
@@ -93,7 +106,7 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
     }}
-    .wrap {{ max-width: 1180px; margin: 0 auto; padding: 32px 20px 64px; }}
+    .wrap {{ max-width: 1220px; margin: 0 auto; padding: 32px 20px 64px; }}
 
     /* Header */
     .topbar {{
@@ -128,9 +141,9 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
     /* KPI Grid */
     .kpis {{
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(182px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
       gap: 14px;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
     }}
     .card {{
       background: var(--surface);
@@ -146,20 +159,25 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       color: var(--muted);
     }}
     .kpi-val {{
-      font-size: 1.75rem; font-weight: 800; letter-spacing: -0.025em;
+      font-size: 1.72rem; font-weight: 800; letter-spacing: -0.025em;
       font-variant-numeric: tabular-nums;
       line-height: 1.15;
     }}
     .kpi-exact {{ font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }}
-    .kpi-badge {{
+    .kpi-badge, .delta-pill {{
       display: inline-flex; align-items: center; gap: 4px;
-      margin-top: 6px; padding: 2px 8px; border-radius: 6px;
-      font-size: 0.76rem; font-weight: 600; width: fit-content;
+      padding: 2px 8px; border-radius: 6px;
+      font-size: 0.75rem; font-weight: 600; width: fit-content;
       font-variant-numeric: tabular-nums;
     }}
+    .kpi-badge {{ margin-top: 6px; }}
     .badge-up {{ background: var(--accent-soft); color: var(--accent); }}
     .badge-flat {{ background: var(--surface-subtle); color: var(--muted); }}
-    .badge-down {{ background: rgba(220, 38, 38, 0.10); color: var(--red); }}
+    .badge-down {{ background: var(--red-soft); color: var(--red); }}
+
+    .pos {{ color: var(--accent); font-weight: 600; }}
+    .neg {{ color: var(--red); font-weight: 600; }}
+    .flat {{ color: var(--muted); }}
 
     /* Toolbar */
     .section-head {{
@@ -191,10 +209,10 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       gap: 18px;
       margin-bottom: 20px;
     }}
-    @media (max-width: 860px) {{
+    @media (max-width: 900px) {{
       .grid-2 {{ grid-template-columns: 1fr; }}
     }}
-    .chart-card {{ margin-bottom: 20px; }}
+    .mb-20 {{ margin-bottom: 20px; }}
     .chart-box {{ position: relative; width: 100%; }}
     svg.chart {{ width: 100%; height: auto; display: block; overflow: visible; }}
     .legend {{
@@ -222,17 +240,17 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
 
     /* Tables */
     .table-wrap {{ overflow-x: auto; }}
-    table {{ width: 100%; border-collapse: collapse; font-size: 0.88rem; }}
-    th, td {{ padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }}
+    table {{ width: 100%; border-collapse: collapse; font-size: 0.86rem; }}
+    th, td {{ padding: 10px 11px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }}
     th {{
-      font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.045em;
+      font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.045em;
       color: var(--muted); font-weight: 600; background: var(--surface-subtle);
     }}
     th.sortable {{ cursor: pointer; user-select: none; }}
     th.sortable:hover {{ color: var(--text); }}
     tbody tr:hover {{ background: var(--surface-subtle); }}
     .num {{ text-align: right; font-variant-numeric: tabular-nums; }}
-    .bar-cell {{ width: 150px; min-width: 100px; }}
+    .bar-cell {{ width: 130px; min-width: 90px; }}
     .bar-track {{ height: 8px; border-radius: 999px; background: var(--surface-subtle); overflow: hidden; }}
     .bar-fill {{ height: 100%; border-radius: 999px; background: var(--accent); }}
     .search-input {{
@@ -243,6 +261,15 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       width: 220px; outline: none;
     }}
     .search-input:focus {{ border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }}
+    .tag {{
+      display: inline-block; padding: 2px 7px; border-radius: 5px;
+      font-size: 0.72rem; font-weight: 600;
+      background: var(--surface-subtle); color: var(--text-secondary);
+    }}
+    .tag-active {{ background: var(--accent-soft); color: var(--accent); }}
+    .tag-expired {{ background: var(--surface-subtle); color: var(--muted); }}
+    .contract-name {{ max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+    .sym {{ font-size: 0.72rem; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }}
 
     /* Explainer */
     .explainer {{
@@ -258,7 +285,7 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       font-size: 0.8rem; color: var(--muted);
       display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
     }}
-    .empty-msg {{ color: var(--muted); font-size: 0.88rem; padding: 28px 0; text-align: center; }}
+    .empty-msg {{ color: var(--muted); font-size: 0.86rem; padding: 24px 0; text-align: center; }}
   </style>
 </head>
 <body>
@@ -269,14 +296,40 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
           <span class="brand-dot"></span>
           <h1>Robinhood Prediction Markets</h1>
         </div>
-        <div class="subtitle">Cumulative volume, trading activity &amp; contract growth across KalshiEX, Rothera, CDNA, and ForecastEx</div>
+        <div class="subtitle">Detailed volume movement, period deltas &amp; contract growth across KalshiEX, Rothera, CDNA, and ForecastEx</div>
       </div>
       <div class="status-group" id="status-pills"></div>
     </header>
 
     <section class="kpis" id="kpi-grid"></section>
 
-    <section class="card chart-card">
+    <section class="card mb-20">
+      <div class="section-head">
+        <div>
+          <h2>Volume &amp; Contract Changes by Period (1H / 6H / 1D / 1W / 1M / All)</h2>
+          <div class="desc">Compares the latest snapshot against the closest prior snapshot for each window. Shows actual span while history builds.</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Window</th>
+              <th>Actual Span</th>
+              <th class="num">Cumul. Vol Added</th>
+              <th class="num">Avg Vol / Hour</th>
+              <th class="num">Open Vol Δ</th>
+              <th class="num">Open Int Δ</th>
+              <th class="num">Tradable Δ</th>
+              <th class="num">Events Δ</th>
+            </tr>
+          </thead>
+          <tbody id="period-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card mb-20">
       <div class="section-head">
         <div>
           <h2>Cumulative Volume Over Time</h2>
@@ -297,7 +350,7 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
         <div class="section-head">
           <div>
             <h2>Volume Added Per Snapshot</h2>
-            <div class="desc">New contracts traded between each hourly snapshot.</div>
+            <div class="desc">New contracts traded between each hourly run.</div>
           </div>
         </div>
         <div class="chart-box" id="chart-vol-delta"></div>
@@ -307,7 +360,7 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
         <div class="section-head">
           <div>
             <h2>Open Volume by Exchange</h2>
-            <div class="desc">How active open volume splits across exchanges over time.</div>
+            <div class="desc">Active open volume split across venues over time.</div>
           </div>
         </div>
         <div class="chart-box" id="chart-exchanges"></div>
@@ -334,18 +387,18 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
         <div class="section-head">
           <div>
             <h2>Tradable Contracts Over Time</h2>
-            <div class="desc">Number of contracts currently open for trading.</div>
+            <div class="desc">Open tradable contract count across all 29 categories.</div>
           </div>
         </div>
         <div class="chart-box" id="chart-contracts"></div>
       </section>
     </div>
 
-    <section class="card" style="margin-bottom: 20px;">
+    <section class="card mb-20">
       <div class="section-head">
         <div>
-          <h2>Cumulative Volume by Exchange</h2>
-          <div class="desc">High-water-mark volume across all unique contracts seen per exchange.</div>
+          <h2>Exchange Volume &amp; Movement</h2>
+          <div class="desc">Cumulative high-water mark plus latest run changes for each venue.</div>
         </div>
       </div>
       <div class="table-wrap">
@@ -353,11 +406,15 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
           <thead>
             <tr>
               <th>Exchange</th>
-              <th class="num">Unique Contracts</th>
-              <th class="num">Cumulative Volume</th>
+              <th class="num">Unique</th>
+              <th class="num">Cumul. Vol</th>
               <th class="num">Share</th>
               <th class="bar-cell">Weight</th>
-              <th class="num">Max Open Interest</th>
+              <th class="num">Open Vol</th>
+              <th class="num">Open Vol Δ</th>
+              <th class="num">Open Int</th>
+              <th class="num">OI Δ</th>
+              <th class="num">Tradable Δ</th>
             </tr>
           </thead>
           <tbody id="exchange-tbody"></tbody>
@@ -368,11 +425,11 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       </div>
     </section>
 
-    <section class="card" style="margin-bottom: 20px;">
+    <section class="card mb-20">
       <div class="section-head">
         <div>
-          <h2>Latest Breakdown by Category</h2>
-          <div class="desc">Click any column header to sort, or filter by name.</div>
+          <h2>Category Volume &amp; Movement</h2>
+          <div class="desc">Click any column header to sort by volume, open interest, or latest run change (Δ).</div>
         </div>
         <input class="search-input" id="cat-search" type="search" placeholder="Filter categories..." aria-label="Filter categories" />
       </div>
@@ -383,9 +440,12 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
               <th class="sortable" data-sort="category">Category</th>
               <th class="num sortable" data-sort="events_count">Events</th>
               <th class="num sortable" data-sort="tradable_contracts">Tradable</th>
-              <th class="num sortable" data-sort="volume">Open Volume ▼</th>
+              <th class="num sortable" data-sort="tradable_delta">Trad. Δ</th>
+              <th class="num sortable" data-sort="volume">Open Vol</th>
+              <th class="num sortable" data-sort="volume_delta">Vol Δ</th>
               <th class="bar-cell">Distribution</th>
-              <th class="num sortable" data-sort="open_interest">Open Interest</th>
+              <th class="num sortable" data-sort="open_interest">Open Int</th>
+              <th class="num sortable" data-sort="oi_delta">OI Δ</th>
             </tr>
           </thead>
           <tbody id="cat-tbody"></tbody>
@@ -393,7 +453,80 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       </div>
     </section>
 
-    <section class="card" style="margin-bottom: 20px;">
+    <div class="grid-2">
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <h2>Top Volume Movers (Latest Run)</h2>
+            <div class="desc">Contracts with the biggest jump in volume since the previous snapshot.</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Contract</th>
+                <th>Exchange</th>
+                <th class="num">Vol Δ</th>
+                <th class="num">Total Vol</th>
+                <th class="num">Open Int</th>
+              </tr>
+            </thead>
+            <tbody id="movers-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <h2>Top Contracts Overall (All-Time Seen)</h2>
+            <div class="desc">Largest markets tracked so far, including expired ones.</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Contract</th>
+                <th>Status</th>
+                <th>Exchange</th>
+                <th class="num">Peak Vol</th>
+                <th class="num">Peak OI</th>
+              </tr>
+            </thead>
+            <tbody id="top-all-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <section class="card mb-20">
+      <div class="section-head">
+        <div>
+          <h2>Daily Rollup</h2>
+          <div class="desc">Aggregated daily volume added, average pace, and ending totals (grouped by local date).</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th class="num">Snapshots</th>
+              <th class="num">Vol Added</th>
+              <th class="num">Avg Vol / Hr</th>
+              <th class="num">End Cumul. Vol</th>
+              <th class="num">OI Range</th>
+              <th class="num">Tradable Range</th>
+            </tr>
+          </thead>
+          <tbody id="daily-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card mb-20">
       <div class="section-head">
         <div>
           <h2>Snapshot History</h2>
@@ -421,16 +554,16 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
 
     <section class="explainer">
       <div class="card explainer-item">
-        <h3>Cumulative Volume</h3>
-        <p>Tracks each contract's peak traded volume (<code>max_volume</code>). When a game ends and disappears from Robinhood, its traded volume stays in your total forever.</p>
+        <h3>Cumulative Volume vs Open Volume</h3>
+        <p><strong>Cumulative Volume</strong> keeps every contract's peak volume (<code>max_volume</code>) so expired games never subtract from your total. <strong>Open Volume</strong> only sums markets trading right now.</p>
       </div>
       <div class="card explainer-item">
-        <h3>Active Open Volume</h3>
-        <p>Sum of traded volume on markets that are currently listed. Useful for seeing how big today's active slate is, though it dips whenever major events settle.</p>
+        <h3>1H / 1D / 1W Period Changes</h3>
+        <p><strong>Cumul. Vol Added</strong> is always positive or zero (total traded in that window). <strong>Open Vol Δ</strong>, <strong>OI Δ</strong>, and <strong>Tradable Δ</strong> can go negative when major events settle.</p>
       </div>
       <div class="card explainer-item">
-        <h3>Open Interest</h3>
-        <p>Number of unsettled contracts currently held by traders across open markets — a snapshot of active capital sitting in open positions.</p>
+        <h3>Top Volume Movers</h3>
+        <p>Populates automatically starting with the next scheduled run after <code>prev_volume</code> tracking is recorded, showing the exact individual contracts driving each hour's volume jump.</p>
       </div>
     </section>
 
@@ -447,8 +580,10 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
     const DATA = JSON.parse(document.getElementById("tracker-data").textContent);
     const SNAPSHOTS = DATA.snapshots || [];
     const EX_SERIES = DATA.exchange_series || [];
-    const CUM_EX = DATA.cumulative_by_exchange || [];
+    const EX_CHANGES = DATA.exchange_changes || [];
     const CATS = DATA.latest_by_category || [];
+    const MOVERS = DATA.top_movers || [];
+    const TOP_ALL = DATA.top_all_time || [];
 
     const EX_COLORS = {{
       "KalshiEX": "#0f766e",
@@ -468,8 +603,30 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       return Math.round(v).toLocaleString();
     }}
 
+    function fmtSigned(n) {{
+      const v = Number(n || 0);
+      if (v > 0) return "+" + fmtCompact(v);
+      if (v < 0) return fmtCompact(v);
+      return "0";
+    }}
+
+    function signedCls(n) {{
+      const v = Number(n || 0);
+      if (v > 0) return "pos";
+      if (v < 0) return "neg";
+      return "flat";
+    }}
+
     function fmtInt(n) {{
       return Math.round(Number(n || 0)).toLocaleString();
+    }}
+
+    function fmtSpan(ms) {{
+      const mins = Math.max(0, Math.round(ms / 60000));
+      if (mins < 60) return mins + "m";
+      const hrs = mins / 60;
+      if (hrs < 48) return hrs.toFixed(1).replace(/\.0$/, "") + "h";
+      return (hrs / 24).toFixed(1).replace(/\.0$/, "") + "d";
     }}
 
     function fmtLocal(iso, withYear) {{
@@ -484,6 +641,15 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       }});
     }}
 
+    function localDayKey(iso) {{
+      const d = new Date(iso);
+      if (isNaN(d)) return iso.slice(0, 10);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${{y}}-${{m}}-${{day}}`;
+    }}
+
     function showTip(evt, html) {{
       tooltip.innerHTML = html;
       tooltip.style.left = evt.clientX + "px";
@@ -491,9 +657,7 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       tooltip.style.opacity = "1";
     }}
 
-    function hideTip() {{
-      tooltip.style.opacity = "0";
-    }}
+    function hideTip() {{ tooltip.style.opacity = "0"; }}
 
     function escapeHtml(s) {{
       return String(s).replace(/[&<>"']/g, (c) => ({{
@@ -576,7 +740,57 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       `).join("");
     }}
 
-    // Generic SVG Line Chart Renderer (supports 1 or more series + hover tooltip)
+    // Period Changes Table (1H, 6H, 24H/1D, 7D/1W, 30D/1M, All)
+    const periodEl = document.getElementById("period-tbody");
+    if (latest) {{
+      const latestMs = Date.parse(latest.taken_at_utc);
+      const first = SNAPSHOTS[0];
+      const windows = [
+        {{ label: "1 Hour (1H)", hours: 1 }},
+        {{ label: "6 Hours (6H)", hours: 6 }},
+        {{ label: "1 Day (24H)", hours: 24 }},
+        {{ label: "1 Week (7D)", hours: 168 }},
+        {{ label: "30 Days (1M)", hours: 720 }},
+        {{ label: "All Time", hours: 0 }}
+      ];
+      periodEl.innerHTML = windows.map((w) => {{
+        let ref = first;
+        if (w.hours > 0) {{
+          const targetMs = latestMs - w.hours * 3600 * 1000;
+          // pick snapshot closest to targetMs (preferring at-or-before when available)
+          const before = SNAPSHOTS.filter((s) => Date.parse(s.taken_at_utc) <= targetMs);
+          if (before.length) {{
+            ref = before[before.length - 1];
+          }} else {{
+            ref = first;
+          }}
+        }}
+        const spanMs = Math.max(0, latestMs - Date.parse(ref.taken_at_utc));
+        const spanHrs = spanMs / 3600000;
+        const partial = w.hours > 0 && spanHrs < w.hours * 0.8;
+        const cumAdded = latest.cumulative_volume - ref.cumulative_volume;
+        const openVolD = latest.total_volume - ref.total_volume;
+        const oiD = latest.total_open_interest - ref.total_open_interest;
+        const tradD = latest.tradable_contracts - ref.tradable_contracts;
+        const evD = latest.total_events - ref.total_events;
+        const rateHr = spanHrs >= 0.05 ? cumAdded / spanHrs : 0;
+        const spanLabel = spanMs === 0
+          ? "Baseline"
+          : `${{fmtSpan(spanMs)}}${{partial ? ' <span class="tag">partial</span>' : ''}}`;
+        return `<tr>
+          <td><strong>${{w.label}}</strong></td>
+          <td>${{spanLabel}}</td>
+          <td class="num ${{signedCls(cumAdded)}}" title="${{fmtInt(cumAdded)}}">${{fmtSigned(cumAdded)}}</td>
+          <td class="num" title="${{fmtInt(rateHr)}}/hr">${{spanHrs >= 0.05 ? fmtCompact(rateHr) + "/hr" : "—"}}</td>
+          <td class="num ${{signedCls(openVolD)}}" title="${{fmtInt(openVolD)}}">${{fmtSigned(openVolD)}}</td>
+          <td class="num ${{signedCls(oiD)}}" title="${{fmtInt(oiD)}}">${{fmtSigned(oiD)}}</td>
+          <td class="num ${{signedCls(tradD)}}">${{tradD > 0 ? "+" + fmtInt(tradD) : fmtInt(tradD)}}</td>
+          <td class="num ${{signedCls(evD)}}">${{evD > 0 ? "+" + fmtInt(evD) : fmtInt(evD)}}</td>
+        </tr>`;
+      }}).join("");
+    }}
+
+    // Generic SVG Line Chart Renderer
     function renderLineChart(containerId, labels, series, opts) {{
       const el = document.getElementById(containerId);
       if (!labels.length) {{
@@ -643,7 +857,6 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
         : `<text x="${{padL}}" y="${{H - 8}}" font-size="11" fill="var(--muted)">${{escapeHtml(fmtLocal(labels[0], false))}}</text>` +
           `<text x="${{W - padR}}" y="${{H - 8}}" text-anchor="end" font-size="11" fill="var(--muted)">${{escapeHtml(fmtLocal(labels[n - 1], false))}}</text>`;
 
-      // Invisible hover bands
       const bandW = n > 1 ? plotW / (n - 1) : plotW;
       const hoverRects = labels.map((_, i) => {{
         const rx = Math.max(padL, xOf(i) - bandW / 2);
@@ -674,7 +887,6 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       }});
     }}
 
-    // Bar chart for volume_delta per snapshot
     function renderBarChart(containerId, labels, values, color) {{
       const el = document.getElementById(containerId);
       if (!labels.length) {{
@@ -741,7 +953,6 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
 
       renderBarChart("chart-vol-delta", labels, s.map((x) => x.volume_delta || 0), "#00a82d");
 
-      // Exchange series
       const exNames = ["KalshiEX", "Rothera", "CDNA", "ForecastEx"];
       const bySnapEx = {{}};
       EX_SERIES.forEach((r) => {{
@@ -771,7 +982,6 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       ]);
     }}
 
-    // Time range pills
     document.querySelectorAll("#range-buttons button").forEach((btn) => {{
       btn.addEventListener("click", () => {{
         document.querySelectorAll("#range-buttons button").forEach((b) => b.classList.remove("active"));
@@ -779,12 +989,11 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
         renderAllCharts(Number(btn.getAttribute("data-range")));
       }});
     }});
-
     renderAllCharts(0);
 
-    // Exchange table
-    const totalCumEx = Math.max(1, CUM_EX.reduce((acc, r) => acc + (r.cumulative_volume || 0), 0));
-    document.getElementById("exchange-tbody").innerHTML = CUM_EX.map((ex) => {{
+    // Exchange movement table
+    const totalCumEx = Math.max(1, EX_CHANGES.reduce((acc, r) => acc + (r.cumulative_volume || 0), 0));
+    document.getElementById("exchange-tbody").innerHTML = EX_CHANGES.map((ex) => {{
       const pct = 100 * (ex.cumulative_volume || 0) / totalCumEx;
       const color = EX_COLORS[ex.exchange_name] || "#64748b";
       const star = ex.exchange_name === "ForecastEx" && !ex.cumulative_volume ? " *" : "";
@@ -794,11 +1003,15 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
         <td class="num" title="${{fmtInt(ex.cumulative_volume)}}"><strong>${{fmtCompact(ex.cumulative_volume)}}</strong></td>
         <td class="num">${{pct.toFixed(1)}}%</td>
         <td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:${{Math.max(0.5, pct).toFixed(1)}}%;background:${{color}}"></div></div></td>
-        <td class="num" title="${{fmtInt(ex.max_open_interest_sum)}}">${{fmtCompact(ex.max_open_interest_sum)}}</td>
+        <td class="num" title="${{fmtInt(ex.open_volume)}}">${{fmtCompact(ex.open_volume)}}</td>
+        <td class="num ${{signedCls(ex.open_volume_delta)}}" title="${{fmtInt(ex.open_volume_delta)}}">${{prev ? fmtSigned(ex.open_volume_delta) : "—"}}</td>
+        <td class="num" title="${{fmtInt(ex.open_interest)}}">${{fmtCompact(ex.open_interest)}}</td>
+        <td class="num ${{signedCls(ex.oi_delta)}}" title="${{fmtInt(ex.oi_delta)}}">${{prev ? fmtSigned(ex.oi_delta) : "—"}}</td>
+        <td class="num ${{signedCls(ex.tradable_delta)}}">${{prev ? fmtSigned(ex.tradable_delta) : "—"}}</td>
       </tr>`;
     }}).join("");
 
-    // Sortable & filterable category table
+    // Category table (sortable + searchable + deltas)
     let sortKey = "volume";
     let sortAsc = false;
     let searchQuery = "";
@@ -820,11 +1033,14 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
           <td><strong>${{escapeHtml(c.category)}}</strong></td>
           <td class="num">${{fmtInt(c.events_count)}}</td>
           <td class="num">${{fmtInt(c.tradable_contracts)}}</td>
+          <td class="num ${{signedCls(c.tradable_delta)}}">${{prev ? fmtSigned(c.tradable_delta) : "—"}}</td>
           <td class="num" title="${{fmtInt(c.volume)}}">${{fmtCompact(c.volume)}}</td>
+          <td class="num ${{signedCls(c.volume_delta)}}" title="${{fmtInt(c.volume_delta)}}">${{prev ? fmtSigned(c.volume_delta) : "—"}}</td>
           <td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:${{w.toFixed(1)}}%"></div></div></td>
           <td class="num" title="${{fmtInt(c.open_interest)}}">${{fmtCompact(c.open_interest)}}</td>
+          <td class="num ${{signedCls(c.oi_delta)}}" title="${{fmtInt(c.oi_delta)}}">${{prev ? fmtSigned(c.oi_delta) : "—"}}</td>
         </tr>`;
-      }}).join("") || `<tr><td colspan="6" class="empty-msg">No matching categories.</td></tr>`;
+      }}).join("") || `<tr><td colspan="9" class="empty-msg">No matching categories.</td></tr>`;
     }}
 
     document.querySelectorAll("th.sortable").forEach((th) => {{
@@ -841,9 +1057,82 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
     }});
     renderCats();
 
-    // Recent Snapshot History (newest first, up to 48 rows)
+    // Top Volume Movers (Latest Run)
+    const moversBody = document.getElementById("movers-tbody");
+    if (MOVERS.length) {{
+      moversBody.innerHTML = MOVERS.map((m) => `<tr>
+        <td>
+          <div class="contract-name" title="${{escapeHtml(m.name)}}"><strong>${{escapeHtml(m.name || m.symbol)}}</strong></div>
+          <div class="sym">${{escapeHtml(m.category)}} &middot; ${{escapeHtml(m.symbol)}}</div>
+        </td>
+        <td><span class="tag">${{escapeHtml(m.exchange_name)}}</span></td>
+        <td class="num pos" title="${{fmtInt(m.volume_delta)}}">+${{fmtCompact(m.volume_delta)}}</td>
+        <td class="num" title="${{fmtInt(m.last_volume)}}">${{fmtCompact(m.last_volume)}}</td>
+        <td class="num" title="${{fmtInt(m.last_open_interest)}}">${{fmtCompact(m.last_open_interest)}}</td>
+      </tr>`).join("");
+    }} else {{
+      moversBody.innerHTML = `<tr><td colspan="5" class="empty-msg">Per-contract deltas populate starting on the next scheduled hourly snapshot.</td></tr>`;
+    }}
+
+    // Top Contracts Overall (All-Time Seen)
+    document.getElementById("top-all-tbody").innerHTML = TOP_ALL.map((m) => `<tr>
+      <td>
+        <div class="contract-name" title="${{escapeHtml(m.name)}}"><strong>${{escapeHtml(m.name || m.symbol)}}</strong></div>
+        <div class="sym">${{escapeHtml(m.category)}} &middot; ${{escapeHtml(m.symbol)}}</div>
+      </td>
+      <td><span class="tag ${{m.is_active ? "tag-active" : "tag-expired"}}">${{m.is_active ? "Active" : "Expired"}}</span></td>
+      <td><span class="tag">${{escapeHtml(m.exchange_name)}}</span></td>
+      <td class="num" title="${{fmtInt(m.max_volume)}}"><strong>${{fmtCompact(m.max_volume)}}</strong></td>
+      <td class="num" title="${{fmtInt(m.max_open_interest)}}">${{fmtCompact(m.max_open_interest)}}</td>
+    </tr>`).join("");
+
+    // Daily Rollup
+    const byDay = {{}};
+    SNAPSHOTS.forEach((s) => {{
+      const dk = localDayKey(s.taken_at_utc);
+      if (!byDay[dk]) {{
+        byDay[dk] = {{
+          day: dk,
+          count: 0,
+          volAdded: 0,
+          firstMs: Date.parse(s.taken_at_utc),
+          lastMs: Date.parse(s.taken_at_utc),
+          endCum: s.cumulative_volume,
+          oiMin: s.total_open_interest,
+          oiMax: s.total_open_interest,
+          tradMin: s.tradable_contracts,
+          tradMax: s.tradable_contracts
+        }};
+      }}
+      const g = byDay[dk];
+      g.count += 1;
+      g.volAdded += Number(s.volume_delta || 0);
+      const ms = Date.parse(s.taken_at_utc);
+      if (ms < g.firstMs) g.firstMs = ms;
+      if (ms >= g.lastMs) {{ g.lastMs = ms; g.endCum = s.cumulative_volume; }}
+      g.oiMin = Math.min(g.oiMin, s.total_open_interest);
+      g.oiMax = Math.max(g.oiMax, s.total_open_interest);
+      g.tradMin = Math.min(g.tradMin, s.tradable_contracts);
+      g.tradMax = Math.max(g.tradMax, s.tradable_contracts);
+    }});
+    const days = Object.values(byDay).sort((a, b) => b.day.localeCompare(a.day));
+    document.getElementById("daily-tbody").innerHTML = days.map((g) => {{
+      const hrs = Math.max(0, (g.lastMs - g.firstMs) / 3600000);
+      const avgHr = hrs >= 0.05 ? fmtCompact(g.volAdded / hrs) + "/hr" : "—";
+      return `<tr>
+        <td><strong>${{g.day}}</strong></td>
+        <td class="num">${{g.count}}</td>
+        <td class="num ${{signedCls(g.volAdded)}}" title="${{fmtInt(g.volAdded)}}">${{fmtSigned(g.volAdded)}}</td>
+        <td class="num">${{avgHr}}</td>
+        <td class="num" title="${{fmtInt(g.endCum)}}">${{fmtCompact(g.endCum)}}</td>
+        <td class="num">${{fmtCompact(g.oiMin)}} – ${{fmtCompact(g.oiMax)}}</td>
+        <td class="num">${{fmtInt(g.tradMin)}} – ${{fmtInt(g.tradMax)}}</td>
+      </tr>`;
+    }}).join("");
+
+    // Recent Snapshot History
     const recent = SNAPSHOTS.slice(-48).reverse();
-    document.getElementById("history-tbody").innerHTML = recent.map((s, idx) => {{
+    document.getElementById("history-tbody").innerHTML = recent.map((s) => {{
       const isBaseline = s.id === 1;
       const ok = s.categories_ok === s.categories_total;
       const deltaTxt = isBaseline ? "Baseline" : "+" + fmtCompact(s.volume_delta);
@@ -851,7 +1140,7 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
         <td>${{s.id}}</td>
         <td>${{escapeHtml(fmtLocal(s.taken_at_utc, true))}}</td>
         <td class="num" title="${{fmtInt(s.cumulative_volume)}}"><strong>${{fmtCompact(s.cumulative_volume)}}</strong></td>
-        <td class="num" title="${{fmtInt(s.volume_delta)}}" style="color:${{!isBaseline && s.volume_delta > 0 ? "var(--accent)" : "var(--muted)"}}">${{deltaTxt}}</td>
+        <td class="num ${{!isBaseline && s.volume_delta > 0 ? "pos" : "flat"}}" title="${{fmtInt(s.volume_delta)}}">${{deltaTxt}}</td>
         <td class="num" title="${{fmtInt(s.total_volume)}}">${{fmtCompact(s.total_volume)}}</td>
         <td class="num" title="${{fmtInt(s.total_open_interest)}}">${{fmtCompact(s.total_open_interest)}}</td>
         <td class="num">${{fmtInt(s.tradable_contracts)}}</td>

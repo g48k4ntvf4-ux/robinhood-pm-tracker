@@ -17,9 +17,13 @@ from tracker.collector import (
 from tracker.db import (
     connect,
     export_snapshots,
+    get_category_changes,
     get_cumulative_unique_contracts,
+    get_exchange_changes,
     get_history,
     get_latest_breakdowns,
+    get_top_contracts_all_time,
+    get_top_volume_movers,
     save_snapshot,
 )
 from tracker.models import CategoryFetchStatus, exchange_name
@@ -186,6 +190,23 @@ class TestDatabaseAndReport(unittest.TestCase):
             self.assertEqual(cats[0]["category"], "Economics")
             self.assertEqual(exs[0]["exchange_name"], "KalshiEX")
 
+            movers = get_top_volume_movers(conn, "2026-12-25T19:00:00+00:00", limit=5)
+            self.assertEqual(movers[0]["contract_id"], "c3")
+            self.assertAlmostEqual(movers[0]["volume_delta"], 300.0)
+            self.assertEqual(movers[1]["contract_id"], "c2")
+            self.assertAlmostEqual(movers[1]["volume_delta"], 200.0)
+
+            top_all = get_top_contracts_all_time(conn, "2026-12-25T19:00:00+00:00", limit=5)
+            self.assertEqual(top_all[0]["contract_id"], "c1")
+            self.assertFalse(top_all[0]["is_active"])
+            self.assertTrue(top_all[1]["is_active"])
+
+            cat_chg = get_category_changes(conn, id2, id1)
+            self.assertAlmostEqual(cat_chg[0]["volume_delta"], -500.0)
+            ex_chg = get_exchange_changes(conn, id2, id1)
+            self.assertAlmostEqual(ex_chg[0]["open_volume_delta"], -500.0)
+            self.assertAlmostEqual(ex_chg[0]["cumulative_volume"], 2000.0)
+
             csv_path = export_snapshots(conn, fmt="csv", out_path=Path(tmp) / "out.csv")
             json_path = export_snapshots(conn, fmt="json", out_path=Path(tmp) / "out.json")
             html_path = generate_html_report(conn, Path(tmp) / "report.html")
@@ -196,6 +217,7 @@ class TestDatabaseAndReport(unittest.TestCase):
             self.assertEqual(exported["cumulative_unique_contracts"], 3)
             self.assertAlmostEqual(exported["cumulative_volume"], 2000.0)
             self.assertIn("Robinhood Prediction Markets", html_path.read_text())
+            self.assertIn("Top Volume Movers", html_path.read_text())
 
 
 if __name__ == "__main__":
