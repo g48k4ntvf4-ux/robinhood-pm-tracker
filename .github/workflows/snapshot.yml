@@ -1,0 +1,47 @@
+name: Snapshot Robinhood Prediction Markets
+
+on:
+  schedule:
+    # Runs at the top of every hour (UTC). GitHub Actions may delay by a few minutes.
+    - cron: "0 * * * *"
+  workflow_dispatch: # Allows you to click "Run workflow" manually in the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rh-pm-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run live snapshot & update reports
+        env:
+          PYTHONPATH: src
+        run: |
+          python3 -m tracker --db data/tracker.db snapshot
+          python3 -m tracker --db data/tracker.db export --format csv --out reports/snapshots.csv
+          python3 -m tracker --db data/tracker.db export --format json --out reports/snapshots.json
+          python3 -m tracker --db data/tracker.db report --out reports/report.html
+
+      - name: Commit updated data and report back to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f data/tracker.db reports/snapshots.csv reports/snapshots.json reports/report.html
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "Update snapshot ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+          git push

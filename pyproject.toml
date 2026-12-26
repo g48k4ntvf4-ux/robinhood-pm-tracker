@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robinhood-pm-tracker"
+version = "0.1.0"
+description = "Track the count and growth of contracts trading on Robinhood Prediction Markets over time."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+rh-pm-tracker = "tracker.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,450 @@
+"""SQLite persistence and growth analytics for contract snapshots."""
+
+from __future__ import annotations
+
+import csv
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+from .models import SnapshotResult
+
+DEFAULT_DB_PATH = Path("data/tracker.db")
+
+SCHEMA_SQL = """
+PRAGMA foreign_keys = ON;
+PRAGMA journal_mode = WAL;
+
+CREATE TABLE IF NOT EXISTS snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    taken_at_utc TEXT NOT NULL,
+    build_id TEXT,
+    total_events INTEGER NOT NULL,
+    active_events INTEGER NOT NULL,
+    total_contracts INTEGER NOT NULL,
+    tradable_contracts INTEGER NOT NULL,
+    non_tradable_contracts INTEGER NOT NULL,
+    combo_contracts INTEGER NOT NULL,
+    total_volume REAL NOT NULL,
+    total_open_interest REAL NOT NULL,
+    categories_ok INTEGER NOT NULL,
+    categories_total INTEGER NOT NULL,
+    missing_layout_events_total INTEGER NOT NULL DEFAULT 0,
+    new_contracts_seen INTEGER NOT NULL DEFAULT 0,
+    volume_delta REAL NOT NULL DEFAULT 0,
+    cumulative_volume REAL NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS snapshot_by_category (
+    snapshot_id INTEGER NOT NULL REFERENCES snapshots(id) ON DELETE CASCADE,
+    category TEXT NOT NULL,
+    events_count INTEGER NOT NULL,
+    active_events_count INTEGER NOT NULL,
+    contracts_count INTEGER NOT NULL,
+    tradable_contracts INTEGER NOT NULL,
+    combo_contracts INTEGER NOT NULL,
+    volume REAL NOT NULL,
+    open_interest REAL NOT NULL,
+    PRIMARY KEY (snapshot_id, category)
+);
+
+CREATE TABLE IF NOT EXISTS snapshot_by_exchange (
+    snapshot_id INTEGER NOT NULL REFERENCES snapshots(id) ON DELETE CASCADE,
+    exchange_name TEXT NOT NULL,
+    exchange_source_id INTEGER,
+    events_count INTEGER NOT NULL,
+    contracts_count INTEGER NOT NULL,
+    tradable_contracts INTEGER NOT NULL,
+    combo_contracts INTEGER NOT NULL,
+    volume REAL NOT NULL,
+    open_interest REAL NOT NULL,
+    PRIMARY KEY (snapshot_id, exchange_name)
+);
+
+CREATE TABLE IF NOT EXISTS contracts_seen (
+    contract_id TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    exchange_name TEXT NOT NULL,
+    exchange_source_id INTEGER,
+    is_combo INTEGER NOT NULL DEFAULT 0,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    first_tradability TEXT NOT NULL,
+    last_tradability TEXT NOT NULL,
+    open_date TEXT,
+    expiration_date TEXT,
+    last_volume REAL NOT NULL DEFAULT 0,
+    max_volume REAL NOT NULL DEFAULT 0,
+    last_open_interest REAL NOT NULL DEFAULT 0,
+    max_open_interest REAL NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_snapshots_taken_at ON snapshots(taken_at_utc);
+CREATE INDEX IF NOT EXISTS idx_contracts_seen_exchange ON contracts_seen(exchange_name);
+CREATE INDEX IF NOT EXISTS idx_contracts_seen_category ON contracts_seen(category);
+CREATE INDEX IF NOT EXISTS idx_contracts_seen_first_seen ON contracts_seen(first_seen_at);
+"""
+
+
+def _ensure_migrations(conn: sqlite3.Connection) -> None:
+    """Apply additive column migrations for databases created with earlier versions."""
+    snap_cols = {
+        row[1] for row in conn.execute("PRAGMA table_info(snapshots)").fetchall()
+    }
+    if "volume_delta" not in snap_cols:
+        conn.execute(
+            "ALTER TABLE snapshots ADD COLUMN volume_delta REAL NOT NULL DEFAULT 0"
+        )
+    if "cumulative_volume" not in snap_cols:
+        conn.execute(
+            "ALTER TABLE snapshots ADD COLUMN cumulative_volume REAL NOT NULL DEFAULT 0"
+        )
+        # Backfill cumulative_volume from total_volume for existing snapshots
+        conn.execute(
+            "UPDATE snapshots SET cumulative_volume = total_volume WHERE cumulative_volume = 0"
+        )
+
+    cs_cols = {
+        row[1] for row in conn.execute("PRAGMA table_info(contracts_seen)").fetchall()
+    }
+    for col in ("last_volume", "max_volume", "last_open_interest", "max_open_interest"):
+        if col not in cs_cols:
+            conn.execute(
+                f"ALTER TABLE contracts_seen ADD COLUMN {col} REAL NOT NULL DEFAULT 0"
+            )
+    conn.commit()
+
+
+def connect(db_path: Path | str = DEFAULT_DB_PATH) -> sqlite3.Connection:
+    """Open (and initialize if needed) the SQLite database."""
+    path = Path(db_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(path))
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA_SQL)
+    _ensure_migrations(conn)
+    return conn
+
+
+def save_snapshot(
+    conn: sqlite3.Connection,
+    snapshot: SnapshotResult,
+    *,
+    track_contracts: bool = True,
+) -> tuple[int, int]:
+    """Persist a SnapshotResult and return (snapshot_id, new_contracts_seen)."""
+    new_contracts = 0
+    volume_delta = 0.0
+    cumulative_volume = snapshot.total_volume
+    with conn:
+        if track_contracts and snapshot.contracts:
+            existing: dict[str, tuple[float, float]] = {
+                row[0]: (float(row[1] or 0.0), float(row[2] or 0.0))
+                for row in conn.execute(
+                    "SELECT contract_id, max_volume, max_open_interest FROM contracts_seen"
+                ).fetchall()
+            }
+            upsert_rows = []
+            for c in snapshot.contracts:
+                prev = existing.get(c.contract_id)
+                if prev is None:
+                    new_contracts += 1
+                    prev_max_vol, prev_max_oi = 0.0, 0.0
+                else:
+                    prev_max_vol, prev_max_oi = prev
+                if c.volume > prev_max_vol:
+                    volume_delta += c.volume - prev_max_vol
+                new_max_vol = max(prev_max_vol, c.volume)
+                new_max_oi = max(prev_max_oi, c.open_interest)
+                upsert_rows.append(
+                    (
+                        c.contract_id,
+                        c.event_id,
+                        c.symbol,
+                        c.name,
+                        c.category,
+                        c.exchange_name,
+                        c.exchange_source_id,
+                        int(c.is_combo),
+                        snapshot.taken_at_utc,
+                        snapshot.taken_at_utc,
+                        c.tradability,
+                        c.tradability,
+                        c.open_date,
+                        c.expiration_date,
+                        c.volume,
+                        new_max_vol,
+                        c.open_interest,
+                        new_max_oi,
+                    )
+                )
+
+            conn.executemany(
+                """
+                INSERT INTO contracts_seen (
+                    contract_id, event_id, symbol, name, category,
+                    exchange_name, exchange_source_id, is_combo,
+                    first_seen_at, last_seen_at,
+                    first_tradability, last_tradability,
+                    open_date, expiration_date,
+                    last_volume, max_volume, last_open_interest, max_open_interest
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(contract_id) DO UPDATE SET
+                    last_seen_at = excluded.last_seen_at,
+                    last_tradability = excluded.last_tradability,
+                    category = excluded.category,
+                    exchange_name = excluded.exchange_name,
+                    exchange_source_id = excluded.exchange_source_id,
+                    last_volume = excluded.last_volume,
+                    max_volume = MAX(contracts_seen.max_volume, excluded.max_volume),
+                    last_open_interest = excluded.last_open_interest,
+                    max_open_interest = MAX(contracts_seen.max_open_interest, excluded.max_open_interest)
+                """,
+                upsert_rows,
+            )
+
+            # Strictly non-decreasing cumulative volume across all contracts ever seen
+            row = conn.execute(
+                "SELECT COALESCE(SUM(max_volume), 0) FROM contracts_seen"
+            ).fetchone()
+            cumulative_volume = float(row[0]) if row else snapshot.total_volume
+
+            # If this is the very first snapshot with tracked volume, volume_delta is baseline (not growth)
+            prev_snap_count = int(
+                conn.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0]
+            )
+            if prev_snap_count == 0:
+                volume_delta = 0.0
+
+        cur = conn.execute(
+            """
+            INSERT INTO snapshots (
+                taken_at_utc, build_id,
+                total_events, active_events,
+                total_contracts, tradable_contracts, non_tradable_contracts, combo_contracts,
+                total_volume, total_open_interest,
+                categories_ok, categories_total, missing_layout_events_total,
+                new_contracts_seen, volume_delta, cumulative_volume, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                snapshot.taken_at_utc,
+                snapshot.build_id,
+                snapshot.total_events,
+                snapshot.active_events,
+                snapshot.total_contracts,
+                snapshot.tradable_contracts,
+                snapshot.non_tradable_contracts,
+                snapshot.combo_contracts,
+                snapshot.total_volume,
+                snapshot.total_open_interest,
+                snapshot.categories_ok,
+                snapshot.categories_total,
+                snapshot.missing_layout_events_total,
+                new_contracts,
+                volume_delta,
+                cumulative_volume,
+                snapshot.notes,
+            ),
+        )
+        snapshot_id = int(cur.lastrowid)
+
+        conn.executemany(
+            """
+            INSERT INTO snapshot_by_category (
+                snapshot_id, category, events_count, active_events_count,
+                contracts_count, tradable_contracts, combo_contracts,
+                volume, open_interest
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    snapshot_id,
+                    r.key,
+                    r.events_count,
+                    r.active_events_count,
+                    r.contracts_count,
+                    r.tradable_contracts,
+                    r.combo_contracts,
+                    r.volume,
+                    r.open_interest,
+                )
+                for r in snapshot.by_category
+            ],
+        )
+
+        conn.executemany(
+            """
+            INSERT INTO snapshot_by_exchange (
+                snapshot_id, exchange_name, exchange_source_id, events_count,
+                contracts_count, tradable_contracts, combo_contracts,
+                volume, open_interest
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    snapshot_id,
+                    r.key,
+                    r.source_id,
+                    r.events_count,
+                    r.contracts_count,
+                    r.tradable_contracts,
+                    r.combo_contracts,
+                    r.volume,
+                    r.open_interest,
+                )
+                for r in snapshot.by_exchange
+            ],
+        )
+
+    return snapshot_id, new_contracts
+
+
+def get_history(conn: sqlite3.Connection, limit: int = 30) -> list[dict[str, Any]]:
+    """Return snapshots ordered chronologically (most recent `limit` rows)."""
+    rows = conn.execute(
+        """
+        SELECT * FROM (
+            SELECT * FROM snapshots ORDER BY id DESC LIMIT ?
+        ) ORDER BY id ASC
+        """,
+        (limit,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_latest_breakdowns(
+    conn: sqlite3.Connection, snapshot_id: int
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Return (by_category, by_exchange) rows for a given snapshot_id."""
+    cats = [
+        dict(r)
+        for r in conn.execute(
+            """
+            SELECT * FROM snapshot_by_category
+            WHERE snapshot_id = ?
+            ORDER BY contracts_count DESC
+            """,
+            (snapshot_id,),
+        ).fetchall()
+    ]
+    exs = [
+        dict(r)
+        for r in conn.execute(
+            """
+            SELECT * FROM snapshot_by_exchange
+            WHERE snapshot_id = ?
+            ORDER BY contracts_count DESC
+            """,
+            (snapshot_id,),
+        ).fetchall()
+    ]
+    return cats, exs
+
+
+def get_exchange_series(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Return exchange-level time series across all snapshots."""
+    rows = conn.execute(
+        """
+        SELECT s.id AS snapshot_id, s.taken_at_utc,
+               e.exchange_name, e.contracts_count, e.tradable_contracts,
+               e.volume, e.open_interest
+        FROM snapshot_by_exchange e
+        JOIN snapshots s ON s.id = e.snapshot_id
+        ORDER BY s.id ASC, e.exchange_name ASC
+        """
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_cumulative_unique_contracts(conn: sqlite3.Connection) -> int:
+    """Return total unique contracts ever observed in contracts_seen."""
+    row = conn.execute("SELECT COUNT(*) FROM contracts_seen").fetchone()
+    return int(row[0]) if row else 0
+
+
+def get_cumulative_volume(conn: sqlite3.Connection) -> float:
+    """Return strictly non-decreasing cumulative volume across all contracts ever seen."""
+    row = conn.execute(
+        "SELECT COALESCE(SUM(max_volume), 0) FROM contracts_seen"
+    ).fetchone()
+    return float(row[0]) if row else 0.0
+
+
+def get_cumulative_volume_by_exchange(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Return cumulative volume (sum of max_volume) grouped by exchange."""
+    rows = conn.execute(
+        """
+        SELECT exchange_name,
+               COUNT(*) AS unique_contracts,
+               COALESCE(SUM(max_volume), 0) AS cumulative_volume,
+               COALESCE(SUM(max_open_interest), 0) AS max_open_interest_sum
+        FROM contracts_seen
+        GROUP BY exchange_name
+        ORDER BY cumulative_volume DESC
+        """
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def export_snapshots(
+    conn: sqlite3.Connection,
+    *,
+    fmt: str,
+    out_path: Path,
+) -> Path:
+    """Export full snapshot history (plus breakdowns for JSON) to CSV or JSON."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    snapshots = [
+        dict(r)
+        for r in conn.execute("SELECT * FROM snapshots ORDER BY id ASC").fetchall()
+    ]
+    if fmt == "json":
+        payload = {
+            "cumulative_unique_contracts": get_cumulative_unique_contracts(conn),
+            "cumulative_volume": get_cumulative_volume(conn),
+            "cumulative_by_exchange": get_cumulative_volume_by_exchange(conn),
+            "snapshots": snapshots,
+            "exchange_series": get_exchange_series(conn),
+        }
+        if snapshots:
+            cats, exs = get_latest_breakdowns(conn, snapshots[-1]["id"])
+            payload["latest_by_category"] = cats
+            payload["latest_by_exchange"] = exs
+        out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        return out_path
+
+    if fmt == "csv":
+        fieldnames = [
+            "id",
+            "taken_at_utc",
+            "total_events",
+            "active_events",
+            "total_contracts",
+            "tradable_contracts",
+            "non_tradable_contracts",
+            "combo_contracts",
+            "total_volume",
+            "volume_delta",
+            "cumulative_volume",
+            "total_open_interest",
+            "new_contracts_seen",
+            "categories_ok",
+            "categories_total",
+            "missing_layout_events_total",
+            "build_id",
+            "notes",
+        ]
+        with out_path.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            for row in snapshots:
+                writer.writerow({k: row.get(k) for k in fieldnames})
+        return out_path
+
+    raise ValueError(f"Unsupported export format: {fmt}")

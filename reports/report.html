@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Robinhood Prediction Markets — Cumulative Volume Tracker</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #00a82d;
+      --accent-2: #0f766e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
+    header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+    h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 1.65rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 18px; margin-bottom: 22px; }
+    h2 { font-size: 1.05rem; margin: 0 0 12px; }
+    .chart { width: 100%; height: auto; display: block; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); font-weight: 600; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; }
+    .bar-cell { width: 160px; }
+    .bar { height: 8px; border-radius: 4px; background: var(--accent); opacity: 0.85; }
+    footer { margin-top: 28px; font-size: 0.82rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Robinhood Prediction Markets — Volume Tracker</h1>
+      <div class="muted">Latest snapshot: <strong>2026-12-26T00:38:21+00:00</strong> &middot; 1 snapshot(s)</div>
+    </header>
+
+    <section class="kpis">
+      <div class="card">
+        <div class="kpi-label">Cumulative Volume Tracked</div>
+        <div class="kpi-val">1,224,445,913</div>
+        <div class="kpi-sub">Δ latest run: +0 contracts</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Active Open Volume</div>
+        <div class="kpi-val">1,224,445,913</div>
+        <div class="kpi-sub">Sum on currently listed contracts</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Open Interest</div>
+        <div class="kpi-val">398,528,132</div>
+        <div class="kpi-sub">All active contracts combined</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Tradable Contracts</div>
+        <div class="kpi-val">35,455</div>
+        <div class="kpi-sub">Baseline snapshot &middot; 38,267 unique seen</div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Cumulative Volume Traded (Non-Decreasing Since Start)</h2>
+        
+    <svg viewBox="0 0 760 220" class="chart" role="img" aria-label="cumulative_volume over time">
+      <line x1='86' y1='190.0' x2='740' y2='190.0' stroke='#e5e7eb' stroke-width='1' /><text x='78' y='194.0' text-anchor='end' font-size='11' fill='#6b7280'>1,212,201,453</text><line x1='86' y1='132.7' x2='740' y2='132.7' stroke='#e5e7eb' stroke-width='1' /><text x='78' y='136.7' text-anchor='end' font-size='11' fill='#6b7280'>1,220,364,426</text><line x1='86' y1='75.3' x2='740' y2='75.3' stroke='#e5e7eb' stroke-width='1' /><text x='78' y='79.3' text-anchor='end' font-size='11' fill='#6b7280'>1,228,527,399</text><line x1='86' y1='18.0' x2='740' y2='18.0' stroke='#e5e7eb' stroke-width='1' /><text x='78' y='22.0' text-anchor='end' font-size='11' fill='#6b7280'>1,236,690,372</text>
+      <polygon points="413.0,190.0 413.0,104.0 413.0,190.0" fill="#00a82d" fill-opacity="0.10" />
+      <polyline points="413.0,104.0" fill="none" stroke="#00a82d" stroke-width="2.5" stroke-linejoin="round" />
+      <circle cx='413.0' cy='104.0' r='4.5' fill='#00a82d'><title>2026-12-26T00:38:21+00:00: 1,224,445,913</title></circle>
+      <text x="86" y="212" font-size="11" fill="#6b7280">2026-12-26 00:38 UTC</text>
+      <text x="740" y="212" text-anchor="end" font-size="11" fill="#6b7280">2026-12-26 00:38 UTC</text>
+    </svg>
+    
+      </div>
+      <div class="card">
+        <h2>Active Open Volume vs Time</h2>
+        
+    <svg viewBox="0 0 760 220" class="chart" role="img" aria-label="total_volume over time">
+      <line x1='86' y1='190.0' x2='740' y2='190.0' stroke='#e5e7eb' stroke-width='1' /><text x='78' y='194.0' text-anchor='end' font-size='11' fill='#6b7280'>1,212,201,453</text><line x1='86' y1='132.7' x2='740' y2='132.7' stroke='#e5e7eb' stroke-width='1' /><text x='78' y='136.7' text-anchor='end' font-size='11' fill='#6b7280'>1,220,364,426</text><line x1='86' y1='75.3' x2='740' y2='75.3' stroke='#e5e7eb' stroke-width='1' /><text x='78' y='79.3' text-anchor='end' font-size='11' fill='#6b7280'>1,228,527,399</text><line x1='86' y1='18.0' x2='740' y2='18.0' stroke='#e5e7eb' stroke-width='1' /><text x='78' y='22.0' text-anchor='end' font-size='11' fill='#6b7280'>1,236,690,372</text>
+      <polygon points="413.0,190.0 413.0,104.0 413.0,190.0" fill="#0f766e" fill-opacity="0.10" />
+      <polyline points="413.0,104.0" fill="none" stroke="#0f766e" stroke-width="2.5" stroke-linejoin="round" />
+      <circle cx='413.0' cy='104.0' r='4.5' fill='#0f766e'><title>2026-12-26T00:38:21+00:00: 1,224,445,913</title></circle>
+      <text x="86" y="212" font-size="11" fill="#6b7280">2026-12-26 00:38 UTC</text>
+      <text x="740" y="212" text-anchor="end" font-size="11" fill="#6b7280">2026-12-26 00:38 UTC</text>
+    </svg>
+    
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 18px;">
+      <h2>Cumulative Volume by Exchange (All Contracts Seen)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Exchange</th>
+            <th class="num">Unique Contracts</th>
+            <th class="num">Cumulative Volume</th>
+            <th class="num">Share</th>
+            <th class="num">Max Open Int (sum)</th>
+          </tr>
+        </thead>
+        <tbody><tr><td><span class='dot' style='background:#0f766e'></span>KalshiEX</td><td class='num'>18,771</td><td class='num'>992,758,953</td><td class='num'>81.1%</td><td class='num'>261,674,690</td></tr><tr><td><span class='dot' style='background:#2563eb'></span>Rothera</td><td class='num'>5,270</td><td class='num'>229,850,190</td><td class='num'>18.8%</td><td class='num'>131,163,222</td></tr><tr><td><span class='dot' style='background:#7c3aed'></span>CDNA</td><td class='num'>13,187</td><td class='num'>1,836,769</td><td class='num'>0.2%</td><td class='num'>2,283,829</td></tr><tr><td><span class='dot' style='background:#d97706'></span>ForecastEx <span class='muted' title='Robinhood SSR reports volume=0 for ForecastEx; open interest is reported'>*</span></td><td class='num'>1,039</td><td class='num'>0</td><td class='num'>0.0%</td><td class='num'>3,406,391</td></tr></tbody>
+      </table>
+      <p class="muted" style="margin: 10px 0 0; font-size: 0.8rem;">
+        * Robinhood's public SSR payload currently reports <code>volume: 0</code> for ForecastEx contracts while still reporting open interest.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Latest Open Volume by Category</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th class="num">Events</th>
+            <th class="num">Tradable</th>
+            <th class="num">Open Volume</th>
+            <th>Distribution</th>
+            <th class="num">Open Interest</th>
+          </tr>
+        </thead>
+        <tbody><tr><td>Pro Football</td><td class='num'>653</td><td class='num'>12,006</td><td class='num'>267,227,591</td><td class='bar-cell'><div class='bar' style='width:100.0%'></div></td><td class='num'>120,814,671</td></tr><tr><td>Crypto</td><td class='num'>62</td><td class='num'>2,592</td><td class='num'>202,940,956</td><td class='bar-cell'><div class='bar' style='width:75.9%'></div></td><td class='num'>49,732,251</td></tr><tr><td>Technology</td><td class='num'>7</td><td class='num'>50</td><td class='num'>151,320,920</td><td class='bar-cell'><div class='bar' style='width:56.6%'></div></td><td class='num'>32,737,327</td></tr><tr><td>Politics</td><td class='num'>20</td><td class='num'>210</td><td class='num'>137,526,237</td><td class='bar-cell'><div class='bar' style='width:51.5%'></div></td><td class='num'>34,032,274</td></tr><tr><td>Culture</td><td class='num'>121</td><td class='num'>1,759</td><td class='num'>113,364,080</td><td class='bar-cell'><div class='bar' style='width:42.4%'></div></td><td class='num'>32,951,138</td></tr><tr><td>Elections</td><td class='num'>10</td><td class='num'>220</td><td class='num'>88,426,900</td><td class='bar-cell'><div class='bar' style='width:33.1%'></div></td><td class='num'>42,939,858</td></tr><tr><td>Financial</td><td class='num'>21</td><td class='num'>290</td><td class='num'>79,375,679</td><td class='bar-cell'><div class='bar' style='width:29.7%'></div></td><td class='num'>19,873,350</td></tr><tr><td>Economics</td><td class='num'>89</td><td class='num'>1,028</td><td class='num'>61,356,343</td><td class='bar-cell'><div class='bar' style='width:23.0%'></div></td><td class='num'>14,291,339</td></tr><tr><td>Men&#x27;s Pro Basketball</td><td class='num'>718</td><td class='num'>7,754</td><td class='num'>49,521,967</td><td class='bar-cell'><div class='bar' style='width:18.5%'></div></td><td class='num'>23,746,227</td></tr><tr><td>College Football</td><td class='num'>310</td><td class='num'>3,157</td><td class='num'>32,603,774</td><td class='bar-cell'><div class='bar' style='width:12.2%'></div></td><td class='num'>10,314,646</td></tr><tr><td>Soccer</td><td class='num'>255</td><td class='num'>2,011</td><td class='num'>18,013,669</td><td class='bar-cell'><div class='bar' style='width:6.7%'></div></td><td class='num'>6,290,950</td></tr><tr><td>Men&#x27;s Pro Hockey</td><td class='num'>68</td><td class='num'>1,046</td><td class='num'>8,991,205</td><td class='bar-cell'><div class='bar' style='width:3.4%'></div></td><td class='num'>3,924,631</td></tr><tr><td>College Basketball</td><td class='num'>164</td><td class='num'>664</td><td class='num'>4,454,895</td><td class='bar-cell'><div class='bar' style='width:1.7%'></div></td><td class='num'>3,479,631</td></tr><tr><td>Climate</td><td class='num'>77</td><td class='num'>755</td><td class='num'>4,150,674</td><td class='bar-cell'><div class='bar' style='width:1.6%'></div></td><td class='num'>1,079,553</td></tr><tr><td>Commodities</td><td class='num'>19</td><td class='num'>217</td><td class='num'>1,248,001</td><td class='bar-cell'><div class='bar' style='width:0.8%'></div></td><td class='num'>604,178</td></tr><tr><td>Cricket</td><td class='num'>41</td><td class='num'>87</td><td class='num'>1,117,443</td><td class='bar-cell'><div class='bar' style='width:0.8%'></div></td><td class='num'>439,760</td></tr><tr><td>Baseball</td><td class='num'>16</td><td class='num'>407</td><td class='num'>1,077,933</td><td class='bar-cell'><div class='bar' style='width:0.8%'></div></td><td class='num'>458,952</td></tr><tr><td>Darts</td><td class='num'>17</td><td class='num'>50</td><td class='num'>440,792</td><td class='bar-cell'><div class='bar' style='width:0.8%'></div></td><td class='num'>155,873</td></tr><tr><td>Women&#x27;s College Basketball</td><td class='num'>48</td><td class='num'>129</td><td class='num'>416,412</td><td class='bar-cell'><div class='bar' style='width:0.8%'></div></td><td class='num'>286,405</td></tr><tr><td>FX</td><td class='num'>11</td><td class='num'>162</td><td class='num'>278,936</td><td class='bar-cell'><div class='bar' style='width:0.8%'></div></td><td class='num'>73,434</td></tr><tr><td>Tennis</td><td class='num'>12</td><td class='num'>24</td><td class='num'>226,629</td><td class='bar-cell'><div class='bar' style='width:0.8%'></div></td><td class='num'>99,669</td></tr><tr><td>Racing</td><td class='num'>2</td><td class='num'>33</td><td class='num'>148,159</td><td class='bar-cell'><div class='bar' style='width:0.8%'></div></td><td class='num'>64,399</td></tr><tr><td>Companies</td><td class='num'>23</td><td class='num'>211</td><td class='num'>86,851</td><td class='bar-cell'><div class='bar' style='width:0.8%'></div></td><td class='num'>75,230</td></tr><tr><td>Women&#x27;s Pro Basketball</td><td class='num'>4</td><td class='num'>198</td><td class='num'>79,247</td><td class='bar-cell'><div class='bar' style='width:0.8%'></div></td><td class='num'>25,635</td></tr><tr><td>Esports</td><td class='num'>104</td><td class='num'>209</td><td class='num'>26,418</td><td class='bar-cell'><div class='bar' style='width:0.8%'></div></td><td class='num'>12,408</td></tr><tr><td>Golf</td><td class='num'>1</td><td class='num'>1</td><td class='num'>24,201</td><td class='bar-cell'><div class='bar' style='width:0.8%'></div></td><td class='num'>7,860</td></tr><tr><td>Metals</td><td class='num'>10</td><td class='num'>185</td><td class='num'>0</td><td class='bar-cell'><div class='bar' style='width:0.0%'></div></td><td class='num'>16,483</td></tr><tr><td>15 min</td><td class='num'>12</td><td class='num'>0</td><td class='num'>0</td><td class='bar-cell'><div class='bar' style='width:0.0%'></div></td><td class='num'>0</td></tr></tbody>
+      </table>
+    </section>
+
+    <footer>
+      Cumulative volume uses a per-contract high-water mark (<code>max_volume</code> in <code>contracts_seen</code>) so expired/settled markets never subtract from total volume traded since tracking started.
+    </footer>
+  </div>
+  <script id="tracker-data" type="application/json">{"snapshots": [{"id": 1, "taken_at_utc": "2026-12-26T00:38:21+00:00", "build_id": "M-h8sWfRQX-XWVnD5FHFK", "total_events": 2895, "active_events": 2883, "total_contracts": 38267, "tradable_contracts": 35455, "non_tradable_contracts": 2812, "combo_contracts": 0, "total_volume": 1224445912.58, "total_open_interest": 398528132.0, "categories_ok": 29, "categories_total": 29, "missing_layout_events_total": 0, "new_contracts_seen": 38267, "volume_delta": 0.0, "cumulative_volume": 1224445912.58, "notes": ""}], "cumulative_volume": 1224445912.58, "cumulative_by_exchange": [{"exchange_name": "KalshiEX", "unique_contracts": 18771, "cumulative_volume": 992758953.4, "max_open_interest_sum": 261674690.0}, {"exchange_name": "Rothera", "unique_contracts": 5270, "cumulative_volume": 229850190.0, "max_open_interest_sum": 131163222.0}, {"exchange_name": "CDNA", "unique_contracts": 13187, "cumulative_volume": 1836769.18, "max_open_interest_sum": 2283829.0}, {"exchange_name": "ForecastEx", "unique_contracts": 1039, "cumulative_volume": 0.0, "max_open_interest_sum": 3406391.0}], "exchange_series": [{"snapshot_id": 1, "taken_at_utc": "2026-12-26T00:38:21+00:00", "exchange_name": "CDNA", "contracts_count": 13187, "tradable_contracts": 12849, "volume": 1836769.1800000004, "open_interest": 2283829.0}, {"snapshot_id": 1, "taken_at_utc": "2026-12-26T00:38:21+00:00", "exchange_name": "ForecastEx", "contracts_count": 1039, "tradable_contracts": 966, "volume": 0.0, "open_interest": 3406391.0}, {"snapshot_id": 1, "taken_at_utc": "2026-12-26T00:38:21+00:00", "exchange_name": "KalshiEX", "contracts_count": 18771, "tradable_contracts": 16416, "volume": 992758953.3999906, "open_interest": 261674690.0}, {"snapshot_id": 1, "taken_at_utc": "2026-12-26T00:38:21+00:00", "exchange_name": "Rothera", "contracts_count": 5270, "tradable_contracts": 5224, "volume": 229850190.0, "open_interest": 131163222.0}], "latest_by_category": [{"snapshot_id": 1, "category": "Pro Football", "events_count": 653, "active_events_count": 653, "contracts_count": 12957, "tradable_contracts": 12006, "combo_contracts": 0, "volume": 267227591.40000048, "open_interest": 120814671.0}, {"snapshot_id": 1, "category": "Crypto", "events_count": 62, "active_events_count": 62, "contracts_count": 2683, "tradable_contracts": 2592, "combo_contracts": 0, "volume": 202940955.7800008, "open_interest": 49732251.0}, {"snapshot_id": 1, "category": "Technology", "events_count": 7, "active_events_count": 7, "contracts_count": 63, "tradable_contracts": 50, "combo_contracts": 0, "volume": 151320919.72, "open_interest": 32737327.0}, {"snapshot_id": 1, "category": "Politics", "events_count": 20, "active_events_count": 20, "contracts_count": 334, "tradable_contracts": 210, "combo_contracts": 0, "volume": 137526236.67999995, "open_interest": 34032274.0}, {"snapshot_id": 1, "category": "Culture", "events_count": 121, "active_events_count": 121, "contracts_count": 2780, "tradable_contracts": 1759, "combo_contracts": 0, "volume": 113364079.60000043, "open_interest": 32951138.0}, {"snapshot_id": 1, "category": "Elections", "events_count": 10, "active_events_count": 10, "contracts_count": 220, "tradable_contracts": 220, "combo_contracts": 0, "volume": 88426900.32, "open_interest": 42939858.0}, {"snapshot_id": 1, "category": "Financial", "events_count": 21, "active_events_count": 21, "contracts_count": 341, "tradable_contracts": 290, "combo_contracts": 0, "volume": 79375678.91999999, "open_interest": 19873350.0}, {"snapshot_id": 1, "category": "Economics", "events_count": 89, "active_events_count": 89, "contracts_count": 1113, "tradable_contracts": 1028, "combo_contracts": 0, "volume": 61356342.70000005, "open_interest": 14291339.0}, {"snapshot_id": 1, "category": "Men's Pro Basketball", "events_count": 718, "active_events_count": 718, "contracts_count": 7991, "tradable_contracts": 7754, "combo_contracts": 0, "volume": 49521967.44999998, "open_interest": 23746227.0}, {"snapshot_id": 1, "category": "College Football", "events_count": 310, "active_events_count": 310, "contracts_count": 3294, "tradable_contracts": 3157, "combo_contracts": 0, "volume": 32603774.239999995, "open_interest": 10314646.0}, {"snapshot_id": 1, "category": "Soccer", "events_count": 255, "active_events_count": 255, "contracts_count": 2038, "tradable_contracts": 2011, "combo_contracts": 0, "volume": 18013669.289999995, "open_interest": 6290950.0}, {"snapshot_id": 1, "category": "Men's Pro Hockey", "events_count": 68, "active_events_count": 68, "contracts_count": 1046, "tradable_contracts": 1046, "combo_contracts": 0, "volume": 8991205.179999992, "open_interest": 3924631.0}, {"snapshot_id": 1, "category": "College Basketball", "events_count": 164, "active_events_count": 164, "contracts_count": 664, "tradable_contracts": 664, "combo_contracts": 0, "volume": 4454895.0, "open_interest": 3479631.0}, {"snapshot_id": 1, "category": "Climate", "events_count": 77, "active_events_count": 77, "contracts_count": 813, "tradable_contracts": 755, "combo_contracts": 0, "volume": 4150673.9000000027, "open_interest": 1079553.0}, {"snapshot_id": 1, "category": "Commodities", "events_count": 19, "active_events_count": 19, "contracts_count": 229, "tradable_contracts": 217, "combo_contracts": 0, "volume": 1248000.52, "open_interest": 604178.0}, {"snapshot_id": 1, "category": "Cricket", "events_count": 41, "active_events_count": 41, "contracts_count": 87, "tradable_contracts": 87, "combo_contracts": 0, "volume": 1117443.3200000003, "open_interest": 439760.0}, {"snapshot_id": 1, "category": "Baseball", "events_count": 16, "active_events_count": 16, "contracts_count": 410, "tradable_contracts": 407, "combo_contracts": 0, "volume": 1077933.2600000007, "open_interest": 458952.0}, {"snapshot_id": 1, "category": "Darts", "events_count": 17, "active_events_count": 17, "contracts_count": 50, "tradable_contracts": 50, "combo_contracts": 0, "volume": 440792.3600000001, "open_interest": 155873.0}, {"snapshot_id": 1, "category": "Women's College Basketball", "events_count": 48, "active_events_count": 48, "contracts_count": 129, "tradable_contracts": 129, "combo_contracts": 0, "volume": 416412.06000000006, "open_interest": 286405.0}, {"snapshot_id": 1, "category": "FX", "events_count": 11, "active_events_count": 11, "contracts_count": 164, "tradable_contracts": 162, "combo_contracts": 0, "volume": 278936.34, "open_interest": 73434.0}, {"snapshot_id": 1, "category": "Tennis", "events_count": 12, "active_events_count": 12, "contracts_count": 24, "tradable_contracts": 24, "combo_contracts": 0, "volume": 226628.59999999998, "open_interest": 99669.0}, {"snapshot_id": 1, "category": "Racing", "events_count": 2, "active_events_count": 2, "contracts_count": 33, "tradable_contracts": 33, "combo_contracts": 0, "volume": 148159.06000000003, "open_interest": 64399.0}, {"snapshot_id": 1, "category": "Companies", "events_count": 23, "active_events_count": 23, "contracts_count": 211, "tradable_contracts": 211, "combo_contracts": 0, "volume": 86851.0, "open_interest": 75230.0}, {"snapshot_id": 1, "category": "Women's Pro Basketball", "events_count": 4, "active_events_count": 4, "contracts_count": 198, "tradable_contracts": 198, "combo_contracts": 0, "volume": 79246.63999999997, "open_interest": 25635.0}, {"snapshot_id": 1, "category": "Esports", "events_count": 104, "active_events_count": 104, "contracts_count": 209, "tradable_contracts": 209, "combo_contracts": 0, "volume": 26417.75999999999, "open_interest": 12408.0}, {"snapshot_id": 1, "category": "Golf", "events_count": 1, "active_events_count": 1, "contracts_count": 1, "tradable_contracts": 1, "combo_contracts": 0, "volume": 24201.48, "open_interest": 7860.0}, {"snapshot_id": 1, "category": "Metals", "events_count": 10, "active_events_count": 10, "contracts_count": 185, "tradable_contracts": 185, "combo_contracts": 0, "volume": 0.0, "open_interest": 16483.0}, {"snapshot_id": 1, "category": "15 min", "events_count": 12, "active_events_count": 0, "contracts_count": 0, "tradable_contracts": 0, "combo_contracts": 0, "volume": 0.0, "open_interest": 0.0}]}</script>
+</body>
+</html>
