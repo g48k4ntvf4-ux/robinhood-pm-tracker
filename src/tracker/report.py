@@ -279,6 +279,30 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
     .explainer-item h3 {{ font-size: 0.86rem; margin: 0 0 4px; color: var(--text); }}
     .explainer-item p {{ font-size: 0.8rem; margin: 0; color: var(--muted); line-height: 1.5; }}
 
+    /* Fee estimator */
+    .fee-kpis {{
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }}
+    .fee-box {{
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+    }}
+    .fee-box .kpi-val {{ font-size: 1.4rem; margin-top: 2px; }}
+    .fee-controls {{
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px; padding: 14px 16px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }}
+    .slider-row {{ display: flex; flex-direction: column; gap: 6px; }}
+    .slider-head {{ display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }}
+    .slider-head span:last-child {{ color: var(--accent); font-variant-numeric: tabular-nums; }}
+    input[type="range"] {{ width: 100%; accent-color: var(--accent); cursor: pointer; }}
+
     footer {{
       margin-top: 26px; padding-top: 16px;
       border-top: 1px solid var(--border);
@@ -326,6 +350,34 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
           </thead>
           <tbody id="period-tbody"></tbody>
         </table>
+      </div>
+    </section>
+
+    <section class="card mb-20">
+      <div class="section-head">
+        <div>
+          <h2>Estimated Robinhood Commission Fees</h2>
+          <div class="desc">Uses Robinhood's published formula: <code>10% &times; P &times; (1&minus;P)</code> Standard, <code>5% &times; P &times; (1&minus;P)</code> Gold per contract (excludes the <code>$0.01</code> exchange fee).</div>
+        </div>
+        <span class="pill" id="fee-per-contract-pill">1.88&cent; / contract</span>
+      </div>
+      <div class="fee-kpis" id="fee-kpis"></div>
+      <div class="fee-controls">
+        <div class="slider-row">
+          <div class="slider-head"><span>Avg. Contract Price (P)</span><span id="lbl-price">50&cent;</span></div>
+          <input id="sl-price" type="range" min="5" max="95" step="1" value="50" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Gold Subscriber Mix</span><span id="lbl-gold">50%</span></div>
+          <input id="sl-gold" type="range" min="0" max="100" step="5" value="50" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Est. Robinhood Share of Volume</span><span id="lbl-share">25%</span></div>
+          <input id="sl-share" type="range" min="5" max="100" step="5" value="25" />
+        </div>
+      </div>
+      <div class="desc" style="margin-top: 10px;">
+        <strong>Why sliders?</strong> Tracked volume is <em>total exchange-level volume</em> on contracts listed on Robinhood — Robinhood does not publish its exact share per contract or exact trade prices. Adjust these assumptions to model Robinhood's commission revenue.
       </div>
     </section>
 
@@ -819,6 +871,86 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
         </tr>`;
       }}).join("");
     }}
+
+    // Interactive Robinhood Commission Fee Estimator
+    function fmtUsd(n) {{
+      const v = Number(n || 0);
+      const abs = Math.abs(v);
+      if (abs >= 1e6) return "$" + (v / 1e6).toFixed(2) + "M";
+      if (abs >= 1e3) return "$" + (v / 1e3).toFixed(1) + "K";
+      return "$" + Math.round(v).toLocaleString();
+    }}
+
+    function renderFeeEstimator() {{
+      const slPrice = document.getElementById("sl-price");
+      const slGold = document.getElementById("sl-gold");
+      const slShare = document.getElementById("sl-share");
+      if (!slPrice || !latest) return;
+
+      const pCents = Number(slPrice.value);
+      const p = pCents / 100;
+      const goldPct = Number(slGold.value) / 100;
+      const rhShare = Number(slShare.value) / 100;
+
+      document.getElementById("lbl-price").textContent = pCents + "¢";
+      document.getElementById("lbl-gold").textContent = Math.round(goldPct * 100) + "%";
+      document.getElementById("lbl-share").textContent = Math.round(rhShare * 100) + "%";
+
+      // Blended commission rate: 5% Gold, 10% Standard
+      const blendedRate = 0.05 * goldPct + 0.10 * (1 - goldPct);
+      const feePerContract = blendedRate * p * (1 - p);
+      document.getElementById("fee-per-contract-pill").textContent = (feePerContract * 100).toFixed(2) + "¢ / contract";
+
+      const cumVol = Number(DATA.cumulative_volume || 0);
+      const latestDelta = Number(latest.volume_delta || 0);
+
+      const firstMs = Date.parse(SNAPSHOTS[0].taken_at_utc);
+      const latestMs = Date.parse(latest.taken_at_utc);
+      const totalHrs = Math.max(0, (latestMs - firstMs) / 3600000);
+      const addedSinceStart = cumVol - Number(SNAPSHOTS[0].cumulative_volume || 0);
+      const volPerDay = totalHrs >= 0.1 ? (addedSinceStart / totalHrs) * 24 : latestDelta * 24;
+
+      const cumFees = cumVol * rhShare * feePerContract;
+      const latestFees = latestDelta * rhShare * feePerContract;
+      const dailyFees = volPerDay * rhShare * feePerContract;
+      const annualFees = dailyFees * 365;
+
+      const boxes = [
+        {{
+          label: "Est. Fees (All Cumul. Vol)",
+          val: fmtUsd(cumFees),
+          sub: fmtInt(cumVol * rhShare) + " est. RH contracts"
+        }},
+        {{
+          label: "Latest Run Est. Fees",
+          val: prev ? fmtUsd(latestFees) : "—",
+          sub: prev ? fmtInt(latestDelta * rhShare) + " est. RH contracts Δ" : "Baseline snapshot"
+        }},
+        {{
+          label: "Est. Daily Run-Rate",
+          val: totalHrs >= 0.1 ? fmtUsd(dailyFees) : "—",
+          sub: totalHrs >= 0.1 ? "Based on " + fmtSpan(latestMs - firstMs) + " pace" : "Collecting pace…"
+        }},
+        {{
+          label: "Annualized Run-Rate",
+          val: totalHrs >= 0.1 ? fmtUsd(annualFees) : "—",
+          sub: "Daily pace × 365 days"
+        }}
+      ];
+      document.getElementById("fee-kpis").innerHTML = boxes.map((b) => `
+        <div class="fee-box">
+          <div class="kpi-label">${{b.label}}</div>
+          <div class="kpi-val">${{b.val}}</div>
+          <div class="kpi-exact">${{b.sub}}</div>
+        </div>
+      `).join("");
+    }}
+
+    ["sl-price", "sl-gold", "sl-share"].forEach((id) => {{
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("input", renderFeeEstimator);
+    }});
+    renderFeeEstimator();
 
     // Generic SVG Line Chart Renderer
     function renderLineChart(containerId, labels, series, opts) {{
