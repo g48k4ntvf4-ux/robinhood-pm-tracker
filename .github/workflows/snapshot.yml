@@ -33,12 +33,14 @@ jobs:
           python3 -m tracker --db data/tracker.db export --format csv --out reports/snapshots.csv
           python3 -m tracker --db data/tracker.db export --format json --out reports/snapshots.json
           python3 -m tracker --db data/tracker.db report --out reports/report.html
+          mkdir -p docs
+          cp reports/report.html docs/index.html
 
       - name: Commit updated data and report back to repo
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f data/tracker.db reports/snapshots.csv reports/snapshots.json reports/report.html
+          git add -f data/tracker.db reports/snapshots.csv reports/snapshots.json reports/report.html docs/index.html
           if git diff --cached --quiet; then
             echo "No changes to commit."
             exit 0

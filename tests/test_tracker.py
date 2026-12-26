@@ -195,7 +195,7 @@ class TestDatabaseAndReport(unittest.TestCase):
             exported = json.loads(json_path.read_text())
             self.assertEqual(exported["cumulative_unique_contracts"], 3)
             self.assertAlmostEqual(exported["cumulative_volume"], 2000.0)
-            self.assertIn("Volume Tracker", html_path.read_text())
+            self.assertIn("Robinhood Prediction Markets", html_path.read_text())
 
 
 if __name__ == "__main__":
