@@ -625,8 +625,8 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
       const mins = Math.max(0, Math.round(ms / 60000));
       if (mins < 60) return mins + "m";
       const hrs = mins / 60;
-      if (hrs < 48) return hrs.toFixed(1).replace(/\.0$/, "") + "h";
-      return (hrs / 24).toFixed(1).replace(/\.0$/, "") + "d";
+      if (hrs < 48) return hrs.toFixed(1).replace(/\\.0$/, "") + "h";
+      return (hrs / 24).toFixed(1).replace(/\\.0$/, "") + "d";
     }}
 
     function fmtLocal(iso, withYear) {{
