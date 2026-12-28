@@ -369,19 +369,25 @@
       </section>
     </div>
 
+    <section class="card mb-20">
+      <div class="section-head">
+        <div>
+          <h2>Total Open Volume at Snapshot Time</h2>
+          <div class="desc">Point-in-time total volume of all currently open contracts (auto-scaled so ups and downs are easy to see as games open and settle).</div>
+        </div>
+      </div>
+      <div class="chart-box" id="chart-open-vol"></div>
+    </section>
+
     <div class="grid-2">
       <section class="card">
         <div class="section-head">
           <div>
-            <h2>Active Open Volume vs Open Interest</h2>
-            <div class="desc">Fluctuates as games finish and new markets open.</div>
+            <h2>Open Interest Over Time</h2>
+            <div class="desc">Unsettled contracts currently held across open markets (auto-scaled).</div>
           </div>
         </div>
-        <div class="chart-box" id="chart-open-oi"></div>
-        <div class="legend">
-          <span class="legend-item"><span class="swatch" style="background:var(--teal)"></span>Open Volume</span>
-          <span class="legend-item"><span class="swatch" style="background:var(--blue)"></span>Open Interest</span>
-        </div>
+        <div class="chart-box" id="chart-oi"></div>
       </section>
 
       <section class="card">
@@ -1237,10 +1243,13 @@
       renderStackedPercentChart("chart-exchange-share", labels, exSeriesObjs);
       document.getElementById("exchange-share-legend").innerHTML = legendHtml;
 
-      renderLineChart("chart-open-oi", labels, [
-        { name: "Open Volume", color: "#0f766e", values: s.map((x) => x.total_volume) },
-        { name: "Open Interest", color: "#2563eb", values: s.map((x) => x.total_open_interest) }
-      ], { zeroBase: true });
+      renderLineChart("chart-open-vol", labels, [
+        { name: "Open Volume", color: "#0f766e", values: s.map((x) => x.total_volume), fill: true }
+      ], { width: 1080, height: 250 });
+
+      renderLineChart("chart-oi", labels, [
+        { name: "Open Interest", color: "#2563eb", values: s.map((x) => x.total_open_interest), fill: true }
+      ]);
 
       renderLineChart("chart-contracts", labels, [
         { name: "Tradable Contracts", color: "#7c3aed", values: s.map((x) => x.tradable_contracts), fill: true }
