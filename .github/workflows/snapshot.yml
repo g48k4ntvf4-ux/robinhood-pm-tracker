@@ -30,6 +30,7 @@ jobs:
           PYTHONPATH: src
         run: |
           python3 -m tracker --db data/tracker.db snapshot
+          python3 -m tracker --db data/tracker.db prune --days 1 --keep-top 50
           python3 -m tracker --db data/tracker.db export --format csv --out reports/snapshots.csv
           python3 -m tracker --db data/tracker.db export --format json --out reports/snapshots.json
           python3 -m tracker --db data/tracker.db report --out reports/report.html

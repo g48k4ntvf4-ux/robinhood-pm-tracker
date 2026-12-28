@@ -21,7 +21,7 @@ from .db import (
 def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
     """Write a self-contained, interactive HTML dashboard for the tracked SQLite database."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    snapshots = get_history(conn, limit=2000)
+    snapshots = get_history(conn, limit=20000)
     cumulative_unique = get_cumulative_unique_contracts(conn)
     cumulative_vol = get_cumulative_volume(conn)
     latest = snapshots[-1] if snapshots else None
@@ -391,6 +391,8 @@ def generate_html_report(conn: sqlite3.Connection, out_path: Path) -> Path:
           <button data-range="24" type="button">24H</button>
           <button data-range="168" type="button">7D</button>
           <button data-range="720" type="button">30D</button>
+          <button data-range="2160" type="button">90D</button>
+          <button data-range="8760" type="button">1Y</button>
           <button data-range="0" type="button" class="active">All</button>
         </div>
       </div>

@@ -16,6 +16,7 @@ from .db import (
     get_cumulative_volume_by_exchange,
     get_history,
     get_latest_breakdowns,
+    prune_old_contracts,
     save_snapshot,
 )
 from .models import SnapshotResult
@@ -192,6 +193,18 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_prune(args: argparse.Namespace) -> int:
+    conn = connect(args.db)
+    pruned, archived_vol = prune_old_contracts(
+        conn, keep_days=args.days, keep_top=args.keep_top, vacuum=not args.no_vacuum
+    )
+    print(
+        f"Archived {pruned:,} expired contract(s) ({archived_vol:,.0f} volume) "
+        f"older than {args.days} day(s) (kept top {args.keep_top})."
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="rh-pm-tracker",
@@ -230,6 +243,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_rep = sub.add_parser("report", help="Generate a self-contained HTML growth report.")
     p_rep.add_argument("--out", default="reports/report.html", help="Output HTML path")
     p_rep.set_defaults(func=cmd_report)
+
+    p_prune = sub.add_parser(
+        "prune",
+        help="Archive expired contracts into summary totals to keep SQLite small.",
+    )
+    p_prune.add_argument("--days", type=float, default=1.0, help="Keep contracts seen in last N days (default: 1.0)")
+    p_prune.add_argument("--keep-top", type=int, default=50, help="Always retain top N contracts by volume (default: 50)")
+    p_prune.add_argument("--no-vacuum", action="store_true", help="Skip VACUUM after pruning")
+    p_prune.set_defaults(func=cmd_prune)
 
     return parser
 

@@ -85,10 +85,18 @@ CREATE TABLE IF NOT EXISTS contracts_seen (
     max_open_interest REAL NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS archived_exchange_totals (
+    exchange_name TEXT PRIMARY KEY,
+    archived_contracts INTEGER NOT NULL DEFAULT 0,
+    archived_volume REAL NOT NULL DEFAULT 0,
+    archived_open_interest REAL NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_snapshots_taken_at ON snapshots(taken_at_utc);
 CREATE INDEX IF NOT EXISTS idx_contracts_seen_exchange ON contracts_seen(exchange_name);
 CREATE INDEX IF NOT EXISTS idx_contracts_seen_category ON contracts_seen(category);
 CREATE INDEX IF NOT EXISTS idx_contracts_seen_first_seen ON contracts_seen(first_seen_at);
+CREATE INDEX IF NOT EXISTS idx_contracts_seen_last_seen ON contracts_seen(last_seen_at);
 """
 
 
@@ -211,9 +219,13 @@ def save_snapshot(
                 upsert_rows,
             )
 
-            # Strictly non-decreasing cumulative volume across all contracts ever seen
+            # Strictly non-decreasing cumulative volume across all contracts ever seen (+ archived)
             row = conn.execute(
-                "SELECT COALESCE(SUM(max_volume), 0) FROM contracts_seen"
+                """
+                SELECT
+                    (SELECT COALESCE(SUM(max_volume), 0) FROM contracts_seen)
+                    + (SELECT COALESCE(SUM(archived_volume), 0) FROM archived_exchange_totals)
+                """
             ).fetchone()
             cumulative_volume = float(row[0]) if row else snapshot.total_volume
 
@@ -366,33 +378,132 @@ def get_exchange_series(conn: sqlite3.Connection) -> list[dict[str, Any]]:
 
 
 def get_cumulative_unique_contracts(conn: sqlite3.Connection) -> int:
-    """Return total unique contracts ever observed in contracts_seen."""
-    row = conn.execute("SELECT COUNT(*) FROM contracts_seen").fetchone()
+    """Return total unique contracts ever observed (active + archived)."""
+    row = conn.execute(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM contracts_seen)
+            + (SELECT COALESCE(SUM(archived_contracts), 0) FROM archived_exchange_totals)
+        """
+    ).fetchone()
     return int(row[0]) if row else 0
 
 
 def get_cumulative_volume(conn: sqlite3.Connection) -> float:
-    """Return strictly non-decreasing cumulative volume across all contracts ever seen."""
+    """Return strictly non-decreasing cumulative volume across all contracts ever seen (+ archived)."""
     row = conn.execute(
-        "SELECT COALESCE(SUM(max_volume), 0) FROM contracts_seen"
+        """
+        SELECT
+            (SELECT COALESCE(SUM(max_volume), 0) FROM contracts_seen)
+            + (SELECT COALESCE(SUM(archived_volume), 0) FROM archived_exchange_totals)
+        """
     ).fetchone()
     return float(row[0]) if row else 0.0
 
 
 def get_cumulative_volume_by_exchange(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    """Return cumulative volume (sum of max_volume) grouped by exchange."""
+    """Return cumulative volume (sum of max_volume + archived) grouped by exchange."""
     rows = conn.execute(
         """
         SELECT exchange_name,
-               COUNT(*) AS unique_contracts,
-               COALESCE(SUM(max_volume), 0) AS cumulative_volume,
-               COALESCE(SUM(max_open_interest), 0) AS max_open_interest_sum
-        FROM contracts_seen
+               SUM(unique_contracts) AS unique_contracts,
+               SUM(cumulative_volume) AS cumulative_volume,
+               SUM(max_open_interest_sum) AS max_open_interest_sum
+        FROM (
+            SELECT exchange_name,
+                   COUNT(*) AS unique_contracts,
+                   COALESCE(SUM(max_volume), 0) AS cumulative_volume,
+                   COALESCE(SUM(max_open_interest), 0) AS max_open_interest_sum
+            FROM contracts_seen
+            GROUP BY exchange_name
+            UNION ALL
+            SELECT exchange_name,
+                   archived_contracts AS unique_contracts,
+                   archived_volume AS cumulative_volume,
+                   archived_open_interest AS max_open_interest_sum
+            FROM archived_exchange_totals
+        )
         GROUP BY exchange_name
         ORDER BY cumulative_volume DESC
         """
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+def prune_old_contracts(
+    conn: sqlite3.Connection,
+    *,
+    keep_days: float = 1.0,
+    keep_top: int = 50,
+    vacuum: bool = True,
+) -> tuple[int, float]:
+    """Archive expired contracts older than `keep_days` into archived_exchange_totals.
+
+    Always retains the top `keep_top` highest-volume contracts in contracts_seen so
+    "Top Contracts Overall" stays accurate forever. Returns (pruned_count, archived_volume).
+    """
+    from datetime import datetime, timedelta
+
+    latest_row = conn.execute(
+        "SELECT MAX(taken_at_utc) FROM snapshots"
+    ).fetchone()
+    if not latest_row or not latest_row[0]:
+        return 0, 0.0
+
+    latest_dt = datetime.fromisoformat(latest_row[0])
+    cutoff_iso = (latest_dt - timedelta(days=keep_days)).isoformat()
+
+    with conn:
+        top_ids = [
+            r[0]
+            for r in conn.execute(
+                "SELECT contract_id FROM contracts_seen ORDER BY max_volume DESC LIMIT ?",
+                (keep_top,),
+            ).fetchall()
+        ]
+        if top_ids:
+            placeholders = ",".join("?" for _ in top_ids)
+            where_sql = f"last_seen_at < ? AND contract_id NOT IN ({placeholders})"
+            params: tuple[Any, ...] = (cutoff_iso, *top_ids)
+        else:
+            where_sql = "last_seen_at < ?"
+            params = (cutoff_iso,)
+
+        to_archive = conn.execute(
+            f"""
+            SELECT exchange_name,
+                   COUNT(*) AS cnt,
+                   COALESCE(SUM(max_volume), 0) AS vol,
+                   COALESCE(SUM(max_open_interest), 0) AS oi
+            FROM contracts_seen
+            WHERE {where_sql}
+            GROUP BY exchange_name
+            """,
+            params,
+        ).fetchall()
+
+        pruned_count = sum(int(r["cnt"]) for r in to_archive)
+        archived_vol = sum(float(r["vol"]) for r in to_archive)
+        if pruned_count == 0:
+            return 0, 0.0
+
+        conn.executemany(
+            """
+            INSERT INTO archived_exchange_totals (
+                exchange_name, archived_contracts, archived_volume, archived_open_interest
+            ) VALUES (?, ?, ?, ?)
+            ON CONFLICT(exchange_name) DO UPDATE SET
+                archived_contracts = archived_exchange_totals.archived_contracts + excluded.archived_contracts,
+                archived_volume = archived_exchange_totals.archived_volume + excluded.archived_volume,
+                archived_open_interest = archived_exchange_totals.archived_open_interest + excluded.archived_open_interest
+            """,
+            [(r["exchange_name"], r["cnt"], r["vol"], r["oi"]) for r in to_archive],
+        )
+        conn.execute(f"DELETE FROM contracts_seen WHERE {where_sql}", params)
+
+    if vacuum:
+        conn.execute("VACUUM")
+    return pruned_count, archived_vol
 
 
 def get_top_volume_movers(

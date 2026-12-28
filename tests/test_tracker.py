@@ -19,11 +19,13 @@ from tracker.db import (
     export_snapshots,
     get_category_changes,
     get_cumulative_unique_contracts,
+    get_cumulative_volume,
     get_exchange_changes,
     get_history,
     get_latest_breakdowns,
     get_top_contracts_all_time,
     get_top_volume_movers,
+    prune_old_contracts,
     save_snapshot,
 )
 from tracker.models import CategoryFetchStatus, exchange_name
@@ -218,6 +220,21 @@ class TestDatabaseAndReport(unittest.TestCase):
             self.assertAlmostEqual(exported["cumulative_volume"], 2000.0)
             self.assertIn("Robinhood Prediction Markets", html_path.read_text())
             self.assertIn("Top Volume Movers", html_path.read_text())
+
+            # Pruning expired contracts with keep_days=0.01 keeps active ones and top-1,
+            # while preserving exact cumulative_volume and unique count via archive.
+            pruned, archived_vol = prune_old_contracts(
+                conn, keep_days=0.01, keep_top=1, vacuum=False
+            )
+            self.assertEqual(pruned, 0)  # c1 is top-1 by volume (1000) so retained!
+            self.assertAlmostEqual(archived_vol, 0.0)
+            pruned2, archived_vol2 = prune_old_contracts(
+                conn, keep_days=0.01, keep_top=0, vacuum=True
+            )
+            self.assertEqual(pruned2, 1)
+            self.assertAlmostEqual(archived_vol2, 1000.0)
+            self.assertEqual(get_cumulative_unique_contracts(conn), 3)
+            self.assertAlmostEqual(get_cumulative_volume(conn), 2000.0)
 
 
 if __name__ == "__main__":
