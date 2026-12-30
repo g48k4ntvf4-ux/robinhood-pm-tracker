@@ -1,24 +1,24 @@
 {
-  "cumulative_unique_contracts": 113666,
-  "cumulative_volume": 1512132622.72,
+  "cumulative_unique_contracts": 118257,
+  "cumulative_volume": 1543269998.03,
   "cumulative_by_exchange": [
     {
       "exchange_name": "KalshiEX",
-      "unique_contracts": 46845,
-      "cumulative_volume": 1162340311.3,
-      "max_open_interest_sum": 308714656.0
+      "unique_contracts": 49559,
+      "cumulative_volume": 1182610329.5,
+      "max_open_interest_sum": 314998147.0
     },
     {
       "exchange_name": "Rothera",
-      "unique_contracts": 22236,
-      "cumulative_volume": 332346690.0,
-      "max_open_interest_sum": 202082573.0
+      "unique_contracts": 22927,
+      "cumulative_volume": 343105688.0,
+      "max_open_interest_sum": 210043416.0
     },
     {
       "exchange_name": "CDNA",
-      "unique_contracts": 40703,
-      "cumulative_volume": 17318642.58,
-      "max_open_interest_sum": 17987119.0
+      "unique_contracts": 41776,
+      "cumulative_volume": 17427001.69,
+      "max_open_interest_sum": 18320773.0
     },
     {
       "exchange_name": "Unknown",
@@ -28,9 +28,9 @@
     },
     {
       "exchange_name": "ForecastEx",
-      "unique_contracts": 3878,
+      "unique_contracts": 3991,
       "cumulative_volume": 0.0,
-      "max_open_interest_sum": 3968871.0
+      "max_open_interest_sum": 3998722.0
     }
   ],
   "snapshots": [
@@ -352,6 +352,26 @@
       "new_contracts_seen": 7332,
       "volume_delta": 19452319.29999992,
       "cumulative_volume": 1512132622.72,
+      "notes": ""
+    },
+    {
+      "id": 17,
+      "taken_at_utc": "2026-12-30T00:40:48+00:00",
+      "build_id": "KbW-1U1kdDLnyh68oMF_v",
+      "total_events": 4256,
+      "active_events": 4256,
+      "total_contracts": 53251,
+      "tradable_contracts": 50213,
+      "non_tradable_contracts": 3038,
+      "combo_contracts": 0,
+      "total_volume": 1250376050.58,
+      "total_open_interest": 391174369.0,
+      "categories_ok": 30,
+      "categories_total": 30,
+      "missing_layout_events_total": 0,
+      "new_contracts_seen": 4591,
+      "volume_delta": 31137375.30999985,
+      "cumulative_volume": 1543269998.03,
       "notes": ""
     }
   ],
@@ -949,373 +969,398 @@
       "tradable_contracts": 13290,
       "volume": 209586454.0,
       "open_interest": 112690497.0
+    },
+    {
+      "snapshot_id": 17,
+      "taken_at_utc": "2026-12-30T00:40:48+00:00",
+      "exchange_name": "CDNA",
+      "contracts_count": 16891,
+      "tradable_contracts": 16776,
+      "volume": 133468.21999999997,
+      "open_interest": 602304.0
+    },
+    {
+      "snapshot_id": 17,
+      "taken_at_utc": "2026-12-30T00:40:48+00:00",
+      "exchange_name": "ForecastEx",
+      "contracts_count": 1114,
+      "tradable_contracts": 952,
+      "volume": 0.0,
+      "open_interest": 3689994.0
+    },
+    {
+      "snapshot_id": 17,
+      "taken_at_utc": "2026-12-30T00:40:48+00:00",
+      "exchange_name": "KalshiEX",
+      "contracts_count": 21791,
+      "tradable_contracts": 19208,
+      "volume": 1036991073.3599803,
+      "open_interest": 272741804.0
+    },
+    {
+      "snapshot_id": 17,
+      "taken_at_utc": "2026-12-30T00:40:48+00:00",
+      "exchange_name": "Rothera",
+      "contracts_count": 13455,
+      "tradable_contracts": 13277,
+      "volume": 213251509.0,
+      "open_interest": 114140267.0
     }
   ],
   "latest_by_category": [
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Men's Pro Basketball",
-      "events_count": 965,
-      "active_events_count": 965,
-      "contracts_count": 12268,
-      "tradable_contracts": 12211,
+      "events_count": 993,
+      "active_events_count": 993,
+      "contracts_count": 12671,
+      "tradable_contracts": 12481,
       "combo_contracts": 0,
-      "volume": 44307615.03000003,
-      "open_interest": 21099445.0
+      "volume": 50060412.82999995,
+      "open_interest": 24435385.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "College Basketball",
-      "events_count": 842,
-      "active_events_count": 842,
-      "contracts_count": 10656,
-      "tradable_contracts": 10286,
+      "events_count": 854,
+      "active_events_count": 854,
+      "contracts_count": 11088,
+      "tradable_contracts": 10996,
       "combo_contracts": 0,
-      "volume": 6764899.630000001,
-      "open_interest": 5007921.0
+      "volume": 6603792.55,
+      "open_interest": 5248584.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Pro Football",
-      "events_count": 424,
-      "active_events_count": 424,
-      "contracts_count": 7057,
-      "tradable_contracts": 6139,
+      "events_count": 442,
+      "active_events_count": 442,
+      "contracts_count": 7151,
+      "tradable_contracts": 6193,
       "combo_contracts": 0,
-      "volume": 249105352.7200008,
-      "open_interest": 100248690.0
+      "volume": 246638631.48000073,
+      "open_interest": 96652219.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Soccer",
-      "events_count": 696,
-      "active_events_count": 696,
-      "contracts_count": 6729,
-      "tradable_contracts": 6702,
+      "events_count": 645,
+      "active_events_count": 645,
+      "contracts_count": 6357,
+      "tradable_contracts": 6330,
       "combo_contracts": 0,
-      "volume": 18959822.11,
-      "open_interest": 6993442.0
+      "volume": 18138725.259999998,
+      "open_interest": 6266804.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Culture",
-      "events_count": 119,
-      "active_events_count": 119,
-      "contracts_count": 3116,
+      "events_count": 115,
+      "active_events_count": 115,
+      "contracts_count": 3068,
       "tradable_contracts": 2022,
       "combo_contracts": 0,
-      "volume": 108361653.28000033,
-      "open_interest": 32012717.0
+      "volume": 108504742.04000026,
+      "open_interest": 32041696.0
     },
     {
-      "snapshot_id": 16,
-      "category": "College Football",
-      "events_count": 271,
-      "active_events_count": 271,
-      "contracts_count": 2851,
-      "tradable_contracts": 2714,
-      "combo_contracts": 0,
-      "volume": 34738745.36000001,
-      "open_interest": 12024706.0
-    },
-    {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Crypto",
       "events_count": 62,
       "active_events_count": 62,
       "contracts_count": 2679,
-      "tradable_contracts": 2500,
+      "tradable_contracts": 2588,
       "combo_contracts": 0,
-      "volume": 212607802.00000072,
-      "open_interest": 51402622.0
+      "volume": 212787292.18000057,
+      "open_interest": 51145052.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
+      "category": "College Football",
+      "events_count": 243,
+      "active_events_count": 243,
+      "contracts_count": 2582,
+      "tradable_contracts": 2445,
+      "combo_contracts": 0,
+      "volume": 39600948.37999999,
+      "open_interest": 15330283.0
+    },
+    {
+      "snapshot_id": 17,
+      "category": "Women's College Basketball",
+      "events_count": 368,
+      "active_events_count": 368,
+      "contracts_count": 1693,
+      "tradable_contracts": 1693,
+      "combo_contracts": 0,
+      "volume": 8878372.079999963,
+      "open_interest": 2815942.0
+    },
+    {
+      "snapshot_id": 17,
       "category": "Economics",
       "events_count": 89,
       "active_events_count": 89,
       "contracts_count": 1109,
       "tradable_contracts": 1024,
       "combo_contracts": 0,
-      "volume": 61656503.5,
-      "open_interest": 14403496.0
+      "volume": 62243773.30000003,
+      "open_interest": 14675923.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Men's Pro Hockey",
       "events_count": 74,
       "active_events_count": 74,
       "contracts_count": 1058,
       "tradable_contracts": 1058,
       "combo_contracts": 0,
-      "volume": 9349652.299999997,
-      "open_interest": 4049918.0
+      "volume": 9608087.459999992,
+      "open_interest": 4290407.0
     },
     {
-      "snapshot_id": 16,
-      "category": "Women's College Basketball",
-      "events_count": 237,
-      "active_events_count": 237,
-      "contracts_count": 1031,
-      "tradable_contracts": 1031,
-      "combo_contracts": 0,
-      "volume": 1848855.160000001,
-      "open_interest": 823798.0
-    },
-    {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Climate",
       "events_count": 88,
       "active_events_count": 88,
-      "contracts_count": 922,
-      "tradable_contracts": 818,
+      "contracts_count": 923,
+      "tradable_contracts": 819,
       "combo_contracts": 0,
-      "volume": 5936251.520000001,
-      "open_interest": 1445051.0
+      "volume": 6232588.26,
+      "open_interest": 1537234.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
+      "category": "Financial",
+      "events_count": 25,
+      "active_events_count": 25,
+      "contracts_count": 421,
+      "tradable_contracts": 370,
+      "combo_contracts": 0,
+      "volume": 80489125.53999999,
+      "open_interest": 20048993.0
+    },
+    {
+      "snapshot_id": 17,
       "category": "Baseball",
       "events_count": 16,
       "active_events_count": 16,
       "contracts_count": 410,
       "tradable_contracts": 407,
       "combo_contracts": 0,
-      "volume": 1090953.020000001,
-      "open_interest": 471264.0
+      "volume": 1091096.3400000008,
+      "open_interest": 471309.0
     },
     {
-      "snapshot_id": 16,
-      "category": "Financial",
-      "events_count": 25,
-      "active_events_count": 25,
-      "contracts_count": 365,
-      "tradable_contracts": 350,
-      "combo_contracts": 0,
-      "volume": 80470416.46,
-      "open_interest": 20067336.0
-    },
-    {
-      "snapshot_id": 16,
-      "category": "Commodities",
-      "events_count": 21,
-      "active_events_count": 21,
-      "contracts_count": 339,
-      "tradable_contracts": 327,
-      "combo_contracts": 0,
-      "volume": 1320734.4799999995,
-      "open_interest": 644833.0
-    },
-    {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Politics",
       "events_count": 20,
       "active_events_count": 20,
       "contracts_count": 334,
       "tradable_contracts": 209,
       "combo_contracts": 0,
-      "volume": 140661948.32,
-      "open_interest": 34736310.0
+      "volume": 140920590.68000013,
+      "open_interest": 34797620.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Metals",
       "events_count": 20,
       "active_events_count": 20,
       "contracts_count": 281,
       "tradable_contracts": 192,
       "combo_contracts": 0,
-      "volume": 394938.92000000004,
-      "open_interest": 87448.0
+      "volume": 452557.18,
+      "open_interest": 83960.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
+      "category": "Commodities",
+      "events_count": 16,
+      "active_events_count": 16,
+      "contracts_count": 236,
+      "tradable_contracts": 227,
+      "combo_contracts": 0,
+      "volume": 1326002.2200000016,
+      "open_interest": 627754.0
+    },
+    {
+      "snapshot_id": 17,
       "category": "Elections",
       "events_count": 10,
       "active_events_count": 10,
       "contracts_count": 220,
       "tradable_contracts": 220,
       "combo_contracts": 0,
-      "volume": 88830245.04,
-      "open_interest": 43116133.0
+      "volume": 88892871.36000001,
+      "open_interest": 43137515.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Companies",
       "events_count": 23,
       "active_events_count": 23,
       "contracts_count": 211,
       "tradable_contracts": 211,
       "combo_contracts": 0,
-      "volume": 110286.0,
-      "open_interest": 91993.0
+      "volume": 111969.0,
+      "open_interest": 92680.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Women's Pro Basketball",
       "events_count": 4,
       "active_events_count": 4,
       "contracts_count": 198,
       "tradable_contracts": 198,
       "combo_contracts": 0,
-      "volume": 89312.29999999997,
-      "open_interest": 30444.0
+      "volume": 89371.89999999998,
+      "open_interest": 30463.0
     },
     {
-      "snapshot_id": 16,
-      "category": "Tennis",
-      "events_count": 46,
-      "active_events_count": 46,
-      "contracts_count": 92,
-      "tradable_contracts": 92,
-      "combo_contracts": 0,
-      "volume": 301914.66,
-      "open_interest": 128069.0
-    },
-    {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "FX",
-      "events_count": 6,
-      "active_events_count": 6,
-      "contracts_count": 85,
-      "tradable_contracts": 79,
+      "events_count": 11,
+      "active_events_count": 11,
+      "contracts_count": 162,
+      "tradable_contracts": 156,
       "combo_contracts": 0,
-      "volume": 284324.9,
-      "open_interest": 74155.0
+      "volume": 285453.8,
+      "open_interest": 74214.0
     },
     {
-      "snapshot_id": 16,
-      "category": "Esports",
-      "events_count": 26,
-      "active_events_count": 26,
-      "contracts_count": 71,
-      "tradable_contracts": 71,
+      "snapshot_id": 17,
+      "category": "Tennis",
+      "events_count": 64,
+      "active_events_count": 64,
+      "contracts_count": 128,
+      "tradable_contracts": 128,
       "combo_contracts": 0,
-      "volume": 123126.96,
-      "open_interest": 41212.0
+      "volume": 906030.9000000004,
+      "open_interest": 400416.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Cricket",
-      "events_count": 33,
-      "active_events_count": 33,
-      "contracts_count": 70,
-      "tradable_contracts": 70,
+      "events_count": 31,
+      "active_events_count": 31,
+      "contracts_count": 66,
+      "tradable_contracts": 66,
       "combo_contracts": 0,
-      "volume": 9886786.98,
-      "open_interest": 2636017.0
+      "volume": 6499083.56,
+      "open_interest": 1895518.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
+      "category": "Esports",
+      "events_count": 22,
+      "active_events_count": 22,
+      "contracts_count": 63,
+      "tradable_contracts": 63,
+      "combo_contracts": 0,
+      "volume": 18059.140000000003,
+      "open_interest": 6586.0
+    },
+    {
+      "snapshot_id": 17,
       "category": "Technology",
       "events_count": 7,
       "active_events_count": 7,
       "contracts_count": 63,
       "tradable_contracts": 49,
       "combo_contracts": 0,
-      "volume": 158339041.58000004,
-      "open_interest": 34574950.0
+      "volume": 159262515.46000004,
+      "open_interest": 34787445.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Darts",
-      "events_count": 8,
-      "active_events_count": 8,
-      "contracts_count": 39,
-      "tradable_contracts": 28,
+      "events_count": 7,
+      "active_events_count": 7,
+      "contracts_count": 37,
+      "tradable_contracts": 26,
       "combo_contracts": 0,
-      "volume": 564735.0800000002,
-      "open_interest": 212707.0
+      "volume": 532727.18,
+      "open_interest": 194124.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Racing",
       "events_count": 2,
       "active_events_count": 2,
       "contracts_count": 33,
       "tradable_contracts": 33,
       "combo_contracts": 0,
-      "volume": 164933.41999999995,
-      "open_interest": 72426.0
+      "volume": 165634.01999999993,
+      "open_interest": 72747.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Boxing",
-      "events_count": 2,
-      "active_events_count": 2,
-      "contracts_count": 4,
-      "tradable_contracts": 4,
+      "events_count": 4,
+      "active_events_count": 4,
+      "contracts_count": 8,
+      "tradable_contracts": 8,
       "combo_contracts": 0,
-      "volume": 50.14,
-      "open_interest": 24.0
+      "volume": 8763.1,
+      "open_interest": 4374.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "category": "Golf",
       "events_count": 1,
       "active_events_count": 1,
       "contracts_count": 1,
       "tradable_contracts": 1,
       "combo_contracts": 0,
-      "volume": 26437.38,
-      "open_interest": 8924.0
-    },
-    {
-      "snapshot_id": 16,
-      "category": "15 min",
-      "events_count": 21,
-      "active_events_count": 0,
-      "contracts_count": 0,
-      "tradable_contracts": 0,
-      "combo_contracts": 0,
-      "volume": 0.0,
-      "open_interest": 0.0
+      "volume": 26833.38,
+      "open_interest": 9122.0
     }
   ],
   "latest_by_exchange": [
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "exchange_name": "KalshiEX",
       "exchange_source_id": 2,
-      "events_count": 1425,
-      "contracts_count": 21179,
-      "tradable_contracts": 18515,
+      "events_count": 1583,
+      "contracts_count": 21791,
+      "tradable_contracts": 19208,
       "combo_contracts": 0,
-      "volume": 1025895062.0399778,
-      "open_interest": 269175693.0
+      "volume": 1036991073.3599803,
+      "open_interest": 272741804.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "exchange_name": "CDNA",
       "exchange_source_id": 4,
-      "events_count": 1860,
-      "contracts_count": 16361,
-      "tradable_contracts": 16331,
+      "events_count": 1841,
+      "contracts_count": 16891,
+      "tradable_contracts": 16776,
       "combo_contracts": 0,
-      "volume": 815822.2100000002,
-      "open_interest": 967790.0
+      "volume": 133468.21999999997,
+      "open_interest": 602304.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "exchange_name": "Rothera",
       "exchange_source_id": 3,
-      "events_count": 761,
-      "contracts_count": 13716,
-      "tradable_contracts": 13290,
+      "events_count": 736,
+      "contracts_count": 13455,
+      "tradable_contracts": 13277,
       "combo_contracts": 0,
-      "volume": 209586454.0,
-      "open_interest": 112690497.0
+      "volume": 213251509.0,
+      "open_interest": 114140267.0
     },
     {
-      "snapshot_id": 16,
+      "snapshot_id": 17,
       "exchange_name": "ForecastEx",
       "exchange_source_id": 1,
-      "events_count": 91,
-      "contracts_count": 1036,
-      "tradable_contracts": 910,
+      "events_count": 96,
+      "contracts_count": 1114,
+      "tradable_contracts": 952,
       "combo_contracts": 0,
       "volume": 0.0,
-      "open_interest": 3672071.0
+      "open_interest": 3689994.0
     }
   ]
 }
